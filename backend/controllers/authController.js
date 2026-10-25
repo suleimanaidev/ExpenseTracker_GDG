@@ -280,10 +280,15 @@ export const forgotPassword = async (req, res, next) => {
         minutes,
       });
       if (!mail.sent) {
-        // New install without SMTP: the owner can still finish the reset from here.
-        console.warn(
-          `[auth] SMTP is not configured. Password reset link for ${user.email} (valid ${minutes} min): ${link}`
-        );
+        // A reset token in the logs lets anyone who can read them take over the
+        // account, so the link is printed for local development only.
+        if (process.env.NODE_ENV === 'production') {
+          console.error('[auth] SMTP is not configured; the password reset email could not be sent.');
+        } else {
+          console.warn(
+            `[auth] SMTP is not configured. Password reset link for ${user.email} (valid ${minutes} min): ${link}`
+          );
+        }
       }
     } catch (mailError) {
       // A failed send must not leak the account's existence through an error.
