@@ -82,3 +82,17 @@
   gap: 8px;
   text-decoration: none;
 }
+
+/* The Admin item in the sidebar: set apart a little from the money pages. */
+.sidebar-link--admin .sidebar-link-label,
+.sidebar-link--admin .sidebar-link-icon {
+  color: var(--gold);
+}
+
+.sidebar-link--admin .sidebar-link-label {
+  font-weight: 600;
+}
+
+.sidebar-link--admin:not(.sidebar-link--active):hover {
+  background: var(--gold-dim);
+}
