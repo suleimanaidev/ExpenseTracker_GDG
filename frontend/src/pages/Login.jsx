@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import api from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeo } from '../seo/useSeo';
 import { useCountdown } from '../lib/useCountdown';
@@ -20,6 +21,8 @@ export default function LoginPage() {
   });
   const navigate = useNavigate();
   const { user, signIn, signUp, configured } = useAuth();
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotSent, setForgotSent] = useState('');
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
@@ -51,6 +54,25 @@ export default function LoginPage() {
       navigate('/overview');
     }
   }, [user, configured, navigate]);
+
+  async function submitForgot(event) {
+    event.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrorMsg('Please enter a valid email address.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const data = await api.post('/api/auth/forgot-password', { email: email.trim() });
+      setForgotSent(data?.message || 'If that email has an account, a reset link is on its way.');
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not start the reset. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   const validateField = (name, value) => {
     let error = '';
@@ -293,161 +315,240 @@ export default function LoginPage() {
             Back to home
           </button>
 
-          <div className="auth-heading">
-            <h1>{isSignUp ? 'Create your account' : 'Welcome back'}</h1>
-            <p>
-              {isSignUp
-                ? 'Start tracking your money in under a minute.'
-                : 'Sign in to continue to your ledger.'}
-            </p>
-          </div>
-
-          <div className="auth-tabs" role="tablist" aria-label="Sign in or create account">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!isSignUp}
-              className={`auth-tab ${!isSignUp ? 'auth-tab--active' : ''}`}
-              onClick={() => switchMode(false)}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isSignUp}
-              className={`auth-tab ${isSignUp ? 'auth-tab--active' : ''}`}
-              onClick={() => switchMode(true)}
-            >
-              Create Account
-            </button>
-          </div>
-
-          {errorMsg && (
-            <div className="alert alert--error mb-4" role="alert">
-              {errorMsg}
-            </div>
-          )}
-          {successMsg && (
-            <div className="alert alert--success mb-4" role="status">
-              {successMsg}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="auth-form" noValidate>
-            {isSignUp && (
-              <div className="form-group">
-                <label className="form-label" htmlFor="reg-fullname">
-                  Full Name
-                </label>
-                <input
-                  id="reg-fullname"
-                  type="text"
-                  className="form-input"
-                  placeholder="Your full name"
-                  autoComplete="name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  onBlur={() => validateField('fullName', fullName)}
-                  aria-invalid={Boolean(errors.fullName)}
-                  required
-                />
-                {fieldError('fullName')}
+          {forgotMode ? (
+            <form onSubmit={submitForgot} className="auth-form" noValidate>
+              <div className="auth-heading auth-heading--inline">
+                <h1>Reset your password</h1>
+                <p>Enter your email and we will send you a link to choose a new password.</p>
               </div>
-            )}
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="auth-email">
-                Email Address
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                className="form-input"
-                placeholder="you@example.com"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => validateField('email', email)}
-                aria-invalid={Boolean(errors.email)}
-                required
-              />
-              {fieldError('email')}
-            </div>
-
-            {!isSignUp ? (
-              passwordField({
-                id: 'signin-password',
-                label: 'Password',
-                value: password,
-                onChange: setPassword,
-                show: showSignInPassword,
-                setShow: setShowSignInPassword,
-                placeholder: 'Enter your password',
-                auto: 'current-password',
-              })
-            ) : (
-              <>
-                <div>
-                  {passwordField({
-                    id: 'reg-password',
-                    label: 'Password',
-                    value: password,
-                    onChange: setPassword,
-                    onBlur: () => validateField('password', password),
-                    show: showSignUpPassword,
-                    setShow: setShowSignUpPassword,
-                    placeholder: 'At least 8 characters',
-                    auto: 'new-password',
-                  })}
-                  {fieldError('password')}
+              {forgotSent ? (
+                <>
+                  <div className="alert alert--success" role="status">
+                    {forgotSent}
+                  </div>
+                  <p className="auth-hint">
+                    Nothing arrived? Check the spam folder. On a server without email configured,
+                    the reset link is printed in the backend log.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn--secondary w-full"
+                    onClick={() => {
+                      setForgotMode(false);
+                      setForgotSent('');
+                    }}
+                  >
+                    Back to sign in
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="forgot-email">
+                      Email Address
+                    </label>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      className="form-input"
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn--primary w-full auth-submit"
+                    disabled={submitting}
+                  >
+                    {submitting ? 'Sending...' : 'Send reset link'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--secondary w-full"
+                    onClick={() => {
+                      setForgotMode(false);
+                      setErrorMsg('');
+                    }}
+                  >
+                    Back to sign in
+                  </button>
+                </>
+              )}
+            </form>
+          ) : (
+            <>
+              {' '}
+              <div className="auth-heading">
+                <h1>{isSignUp ? 'Create your account' : 'Welcome back'}</h1>
+                <p>
+                  {isSignUp
+                    ? 'Start tracking your money in under a minute.'
+                    : 'Sign in to continue to your ledger.'}
+                </p>
+              </div>
+              <div className="auth-tabs" role="tablist" aria-label="Sign in or create account">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isSignUp}
+                  className={`auth-tab ${!isSignUp ? 'auth-tab--active' : ''}`}
+                  onClick={() => switchMode(false)}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isSignUp}
+                  className={`auth-tab ${isSignUp ? 'auth-tab--active' : ''}`}
+                  onClick={() => switchMode(true)}
+                >
+                  Create Account
+                </button>
+              </div>
+              {errorMsg && (
+                <div className="alert alert--error mb-4" role="alert">
+                  {errorMsg}
                 </div>
-                <div>
-                  {passwordField({
-                    id: 'reg-confirm',
-                    label: 'Confirm Password',
-                    value: confirmPassword,
-                    onChange: setConfirmPassword,
-                    onBlur: () => validateField('confirmPassword', confirmPassword),
-                    show: showConfirmPassword,
-                    setShow: setShowConfirmPassword,
-                    placeholder: 'Re-enter your password',
-                    auto: 'new-password',
-                  })}
-                  {fieldError('confirmPassword')}
+              )}
+              {successMsg && (
+                <div className="alert alert--success mb-4" role="status">
+                  {successMsg}
                 </div>
-              </>
-            )}
+              )}
+              <form onSubmit={handleSubmit} className="auth-form" noValidate>
+                {isSignUp && (
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="reg-fullname">
+                      Full Name
+                    </label>
+                    <input
+                      id="reg-fullname"
+                      type="text"
+                      className="form-input"
+                      placeholder="Your full name"
+                      autoComplete="name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      onBlur={() => validateField('fullName', fullName)}
+                      aria-invalid={Boolean(errors.fullName)}
+                      required
+                    />
+                    {fieldError('fullName')}
+                  </div>
+                )}
 
-            <button
-              type="submit"
-              className="btn btn--primary w-full auth-submit"
-              disabled={submitting || cooldown > 0}
-            >
-              {cooldown > 0
-                ? `Try again in ${cooldown}s`
-                : submitting
-                  ? isSignUp
-                    ? 'Creating account...'
-                    : 'Signing in...'
-                  : isSignUp
-                    ? 'Create account'
-                    : 'Sign in'}
-            </button>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="auth-email">
+                    Email Address
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    className="form-input"
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    onBlur={() => validateField('email', email)}
+                    aria-invalid={Boolean(errors.email)}
+                    required
+                  />
+                  {fieldError('email')}
+                </div>
 
-            <div className="auth-divider">
-              <span>or</span>
-            </div>
+                {!isSignUp ? (
+                  <>
+                    {passwordField({
+                      id: 'signin-password',
+                      label: 'Password',
+                      value: password,
+                      onChange: setPassword,
+                      show: showSignInPassword,
+                      setShow: setShowSignInPassword,
+                      placeholder: 'Enter your password',
+                      auto: 'current-password',
+                    })}
+                    <button
+                      type="button"
+                      className="auth-forgot-link"
+                      onClick={() => {
+                        setForgotMode(true);
+                        setErrorMsg('');
+                        setSuccessMsg('');
+                      }}
+                    >
+                      Forgot password?
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      {passwordField({
+                        id: 'reg-password',
+                        label: 'Password',
+                        value: password,
+                        onChange: setPassword,
+                        onBlur: () => validateField('password', password),
+                        show: showSignUpPassword,
+                        setShow: setShowSignUpPassword,
+                        placeholder: 'At least 8 characters',
+                        auto: 'new-password',
+                      })}
+                      {fieldError('password')}
+                    </div>
+                    <div>
+                      {passwordField({
+                        id: 'reg-confirm',
+                        label: 'Confirm Password',
+                        value: confirmPassword,
+                        onChange: setConfirmPassword,
+                        onBlur: () => validateField('confirmPassword', confirmPassword),
+                        show: showConfirmPassword,
+                        setShow: setShowConfirmPassword,
+                        placeholder: 'Re-enter your password',
+                        auto: 'new-password',
+                      })}
+                      {fieldError('confirmPassword')}
+                    </div>
+                  </>
+                )}
 
-            <button
-              type="button"
-              className="btn btn--secondary w-full"
-              onClick={() => navigate('/overview')}
-            >
-              Continue as Guest (Demo Mode)
-            </button>
-            <p className="auth-hint">Guest mode keeps your data in this browser only.</p>
-          </form>
+                <button
+                  type="submit"
+                  className="btn btn--primary w-full auth-submit"
+                  disabled={submitting || cooldown > 0}
+                >
+                  {cooldown > 0
+                    ? `Try again in ${cooldown}s`
+                    : submitting
+                      ? isSignUp
+                        ? 'Creating account...'
+                        : 'Signing in...'
+                      : isSignUp
+                        ? 'Create account'
+                        : 'Sign in'}
+                </button>
+
+                <div className="auth-divider">
+                  <span>or</span>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn--secondary w-full"
+                  onClick={() => navigate('/overview')}
+                >
+                  Continue as Guest (Demo Mode)
+                </button>
+                <p className="auth-hint">Guest mode keeps your data in this browser only.</p>
+              </form>
+            </>
+          )}
         </div>
       </main>
     </div>

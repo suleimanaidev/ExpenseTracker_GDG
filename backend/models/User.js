@@ -53,6 +53,11 @@ const userSchema = new mongoose.Schema(
       select: false,
       default: null,
     },
+    // Set when a password is changed or reset, so tokens issued earlier can be refused.
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
     passwordResetExpiresAt: {
       type: Date,
       select: false,
@@ -86,6 +91,9 @@ const userSchema = new mongoose.Schema(
         delete ret.passwordHash;
         delete ret.failedLoginCount;
         delete ret.lockUntil;
+        delete ret.passwordResetTokenHash;
+        delete ret.passwordResetExpiresAt;
+        delete ret.passwordChangedAt;
         // Frontend compatibility aliases
         ret.full_name = ret.fullName;
         ret.monthly_budget = ret.monthlyBudget;

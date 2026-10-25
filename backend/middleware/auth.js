@@ -89,6 +89,18 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
+    // A password reset signs out every device: tokens issued before the change are dead.
+    if (
+      user.passwordChangedAt &&
+      decoded.iat &&
+      decoded.iat * 1000 < user.passwordChangedAt.getTime()
+    ) {
+      return res.status(401).json({
+        error: 'Your password changed. Please sign in again.',
+        code: 'TOKEN_REVOKED',
+      });
+    }
+
     if (user.isSuspended) {
       return res.status(403).json({
         error: 'This account is suspended. Please contact an administrator.',

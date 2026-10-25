@@ -16,6 +16,7 @@ import {
   adminAiChat,
   getPlatformExpenses,
   getPlatformBills,
+  getPlatformCategories,
   getAdminBillFile,
   exportData,
   getAdminHealth,
@@ -113,6 +114,7 @@ router.put(
 );
 router.get('/audit-logs', getAuditLogs);
 router.get('/expenses', getPlatformExpenses);
+router.get('/categories', getPlatformCategories);
 router.get('/bills', getPlatformBills);
 router.get('/bills/:billId/file', validate({ params: z.object({ billId: objectId }) }), getAdminBillFile);
 router.get('/export/:type', validate({ params: z.object({ type: z.enum(['users', 'expenses', 'bills']) }) }), exportData);

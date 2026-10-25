@@ -620,3 +620,58 @@ export const getUserExpenses = async (req, res, next) => {
     next(err);
   }
 };
+
+/**
+ * Platform categories, one row per category per user, with how much that category
+ * has actually been spent through. Read-only: categories are the user's own.
+ */
+export const getPlatformCategories = async (req, res, next) => {
+  try {
+    const page = parsePage(req.query.page);
+    const limit = parseLimit(req.query.limit);
+    const match = {};
+    if (req.query.search) match.name = new RegExp(escapeRegex(req.query.search), 'i');
+
+    const [categories, total] = await Promise.all([
+      Category.aggregate([
+        { $match: match },
+        { $sort: { createdAt: -1 } },
+        { $skip: (page - 1) * limit },
+        { $limit: limit },
+        {
+          $lookup: {
+            from: 'expenses',
+            let: { userId: '$user', categoryName: '$name' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $and: [{ $eq: ['$user', '$$userId'] }, { $eq: ['$category', '$$categoryName'] }] },
+                },
+              },
+              { $group: { _id: null, count: { $sum: 1 }, totalMinor: { $sum: '$amountMinor' } } },
+            ],
+            as: 'usage',
+          },
+        },
+        {
+          $lookup: { from: 'users', localField: 'user', foreignField: '_id', as: 'owner' },
+        },
+        {
+          $project: {
+            name: 1,
+            createdAt: 1,
+            ownerEmail: { $arrayElemAt: ['$owner.email', 0] },
+            expenseCount: { $ifNull: [{ $arrayElemAt: ['$usage.count', 0] }, 0] },
+            totalSpent: { $divide: [{ $ifNull: [{ $arrayElemAt: ['$usage.totalMinor', 0] }, 0] }, 100] },
+          },
+        },
+      ]),
+      Category.countDocuments(match),
+    ]);
+
+    await writeAuditLog({ actor: req.user._id, action: 'categories.list.view', targetType: 'Category', metadata: { page, limit }, req });
+    return res.json({ categories, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (err) {
+    next(err);
+  }
+};

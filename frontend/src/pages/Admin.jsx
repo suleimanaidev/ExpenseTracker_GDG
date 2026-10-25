@@ -70,6 +70,8 @@ export default function AdminPage() {
           setRows(await api.get(`/api/admin/audit-logs?page=${page}&limit=20`));
         } else if (section === 'settings') {
           setSettings((await api.get('/api/admin/settings')).settings);
+        } else if (section === 'categories') {
+          setRows(await api.get(`/api/admin/categories?page=${page}&limit=20`));
         } else if (section === 'system') {
           setHealth(await api.get('/api/admin/health'));
         }
@@ -200,6 +202,16 @@ export default function AdminPage() {
           title="User bills"
           data={rows?.bills}
           columns={['user', 'vendor', 'status', 'totalMinor', 'currency', 'issueDate']}
+          pagination={rows?.pagination}
+          page={page}
+          setPage={setPage}
+        />
+      )}
+      {section === 'categories' && (
+        <DataTable
+          title="User categories"
+          data={rows?.categories}
+          columns={['ownerEmail', 'name', 'expenseCount', 'totalSpent', 'createdAt']}
           pagination={rows?.pagination}
           page={page}
           setPage={setPage}
@@ -436,6 +448,60 @@ function UsersView({ users, search, setSearch, page, setPage, runUserAction }) {
   );
 }
 
+// Readable headers for the column keys the API returns.
+const COLUMN_LABELS = {
+  user: 'User',
+  actor: 'Admin',
+  ownerEmail: 'Owner',
+  name: 'Name',
+  email: 'Email',
+  fullName: 'Name',
+  vendor: 'Vendor',
+  invoiceNumber: 'Invoice',
+  category: 'Category',
+  type: 'Type',
+  action: 'Action',
+  targetType: 'Target',
+  status: 'Status',
+  success: 'Success',
+  amountMinor: 'Amount',
+  totalMinor: 'Total',
+  totalSpent: 'Total spent',
+  expenseCount: 'Expenses',
+  latencyMs: 'Latency',
+  currency: 'Currency',
+  date: 'Date',
+  issueDate: 'Issued',
+  createdAt: 'Created',
+  lastLoginAt: 'Last sign-in',
+};
+
+const formatCell = (column, row) => {
+  const value = row[column];
+
+  if (column === 'user' || column === 'actor') {
+    return value?.email || value?.fullName || '—';
+  }
+  if (value === null || value === undefined || value === '') return '—';
+  if (column === 'success') {
+    return (
+      <span className={`admin-chip admin-chip--${value ? 'ok' : 'bad'}`}>
+        {value ? 'Yes' : 'No'}
+      </span>
+    );
+  }
+  if (column === 'status') {
+    const tone = value === 'paid' ? 'ok' : value === 'overdue' ? 'bad' : 'warn';
+    return <span className={`admin-chip admin-chip--${tone}`}>{value}</span>;
+  }
+  if (column.endsWith('Minor')) return formatNumber(Number(value) / 100);
+  if (column === 'totalSpent' || column === 'expenseCount') return formatNumber(value);
+  if (column === 'latencyMs') return `${formatNumber(value)} ms`;
+  if (column.endsWith('At') || column === 'date' || column === 'issueDate')
+    return formatDate(value);
+  return String(value);
+};
+
 function DataTable({ title, data, columns, pagination, page, setPage }) {
   return (
     <div className="card settings-section">
@@ -450,7 +516,7 @@ function DataTable({ title, data, columns, pagination, page, setPage }) {
             <thead>
               <tr>
                 {columns.map((column) => (
-                  <th key={column}>{column}</th>
+                  <th key={column}>{COLUMN_LABELS[column] || column}</th>
                 ))}
               </tr>
             </thead>
@@ -458,15 +524,7 @@ function DataTable({ title, data, columns, pagination, page, setPage }) {
               {data.map((row, index) => (
                 <tr key={row._id || row.id || index}>
                   {columns.map((column) => (
-                    <td key={column}>
-                      {column === 'user' || column === 'actor'
-                        ? row[column]?.email || row[column]?.fullName || '—'
-                        : column.includes('Minor')
-                          ? formatNumber(row[column] / 100)
-                          : column.endsWith('At') || column === 'date' || column === 'issueDate'
-                            ? formatDate(row[column])
-                            : String(row[column] ?? '—')}
-                    </td>
+                    <td key={column}>{formatCell(column, row)}</td>
                   ))}
                 </tr>
               ))}

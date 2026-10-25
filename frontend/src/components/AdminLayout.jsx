@@ -7,6 +7,7 @@ const items = [
   ['Users', '/admin/users'],
   ['Expenses', '/admin/expenses'],
   ['Bills', '/admin/bills'],
+  ['Categories', '/admin/categories'],
   ['AI Usage', '/admin/ai-usage'],
   ['Audit log', '/admin/audit-log'],
   ['System', '/admin/system'],

@@ -21,6 +21,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Login = lazy(() => import('./pages/Login'));
 const Landing = lazy(() => import('./pages/Landing'));
 const Admin = lazy(() => import('./pages/Admin'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 
 function PageLoader() {
   return (
@@ -101,6 +102,7 @@ function App() {
               {/* Public routes */}
               <Route path="/" element={<LandingRoute />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
 
               {/* Dashboard routes share one shell so navigation stays smooth */}
               <Route element={<DashboardLayout />}>
@@ -117,6 +119,7 @@ function App() {
                 <Route path="users" element={<Admin />} />
                 <Route path="expenses" element={<Admin />} />
                 <Route path="bills" element={<Admin />} />
+                <Route path="categories" element={<Admin />} />
                 <Route path="audit-log" element={<Admin />} />
                 <Route path="system" element={<Admin />} />
                 <Route path="ai-usage" element={<Admin />} />

@@ -169,6 +169,29 @@ export const loginEmailLimiter = createLimiter({
   skipSuccessfulRequests: true,
 });
 
+/** Password reset requests, per email and per IP: three an hour each, as agreed. */
+export const passwordResetEmailLimiter = createLimiter({
+  name: 'password-reset-email',
+  windowMs: HOUR,
+  limit: envInt('RATE_LIMIT_PASSWORD_RESET_EMAIL', 3),
+  keyGenerator: byEmail,
+});
+
+export const passwordResetIpLimiter = createLimiter({
+  name: 'password-reset-ip',
+  windowMs: HOUR,
+  limit: envInt('RATE_LIMIT_PASSWORD_RESET_IP', 3),
+  keyGenerator: byIp,
+});
+
+/** Finishing a reset. Generous enough for a few typos, tight enough to stop guessing. */
+export const passwordResetSubmitLimiter = createLimiter({
+  name: 'password-reset-submit',
+  windowMs: 15 * MINUTE,
+  limit: envInt('RATE_LIMIT_PASSWORD_RESET_SUBMIT', 10),
+  keyGenerator: byIp,
+});
+
 export const registerLimiter = createLimiter({
   name: 'register',
   windowMs: HOUR,

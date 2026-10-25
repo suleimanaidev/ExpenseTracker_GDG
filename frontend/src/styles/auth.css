@@ -265,3 +265,29 @@
     animation: none;
   }
 }
+
+/* "Forgot password?" and the inline heading used by the reset form. */
+.auth-forgot-link {
+  justify-self: end;
+  margin: -8px 0 4px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--gold);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.auth-forgot-link:hover {
+  text-decoration: underline;
+}
+
+.auth-forgot-link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.auth-heading--inline {
+  margin-bottom: 4px;
+}

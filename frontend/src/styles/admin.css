@@ -96,3 +96,48 @@
 .sidebar-link--admin:not(.sidebar-link--active):hover {
   background: var(--gold-dim);
 }
+
+/* Readable, roomy tables: the earlier cells sat on top of each other. */
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.admin-table thead th {
+  padding: 10px 14px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-table tbody td {
+  padding: 12px 14px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-table tbody tr:hover {
+  background: var(--bg-hover, rgba(0, 161, 155, 0.06));
+}
+
+.admin-table tbody td:first-child {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

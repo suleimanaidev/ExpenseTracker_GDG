@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import { User } from '../models/User.js';
 import { Category, DEFAULT_CATEGORIES } from '../models/Category.js';
 import {
@@ -8,6 +9,7 @@ import {
   getRefreshTokenSecret,
 } from '../middleware/auth.js';
 import { PlatformSettings } from '../models/PlatformSettings.js';
+import { sendPasswordResetEmail } from '../services/mailService.js';
 
 // Built per call so NODE_ENV is read after environment loading, and so the
 // `secure` flag is accurate in production deployments.
@@ -200,6 +202,18 @@ export const refresh = async (req, res) => {
       });
     }
 
+    if (
+      user.passwordChangedAt &&
+      decoded.iat &&
+      decoded.iat * 1000 < user.passwordChangedAt.getTime()
+    ) {
+      res.clearCookie('refreshToken', clearCookieOptions());
+      return res.status(401).json({
+        error: 'Your password changed. Please sign in again.',
+        code: 'TOKEN_REVOKED',
+      });
+    }
+
     if (user.isSuspended) {
       res.clearCookie('refreshToken', clearCookieOptions());
       return res.status(403).json({
@@ -226,4 +240,91 @@ export const getMe = async (req, res) => {
   return res.json({
     user: req.user.toJSON(),
   });
+};
+
+const RESET_TOKEN_MINUTES = 30;
+const resetTokenMinutes = () =>
+  Number.parseInt(process.env.PASSWORD_RESET_MINUTES, 10) || RESET_TOKEN_MINUTES;
+
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+/**
+ * Starts a password reset. Always answers the same way, whether or not the email
+ * exists, so this endpoint cannot be used to discover accounts.
+ */
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const generic = {
+      ok: true,
+      message: 'If that email has a Ledger account, a reset link is on its way.',
+    };
+
+    const user = await User.findOne({ email });
+    if (!user || user.isSuspended) return res.json(generic);
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const minutes = resetTokenMinutes();
+    user.passwordResetTokenHash = hashToken(token);
+    user.passwordResetExpiresAt = new Date(Date.now() + minutes * 60 * 1000);
+    await user.save();
+
+    const appUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    const link = `${appUrl}/reset-password?token=${token}`;
+
+    try {
+      const mail = await sendPasswordResetEmail({
+        to: user.email,
+        name: user.fullName,
+        link,
+        minutes,
+      });
+      if (!mail.sent) {
+        // New install without SMTP: the owner can still finish the reset from here.
+        console.warn(
+          `[auth] SMTP is not configured. Password reset link for ${user.email} (valid ${minutes} min): ${link}`
+        );
+      }
+    } catch (mailError) {
+      // A failed send must not leak the account's existence through an error.
+      console.error('[auth] password reset email failed:', mailError.message);
+    }
+
+    return res.json(generic);
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** Finishes a reset with the one-time token from the email. */
+export const resetPassword = async (req, res, next) => {
+  try {
+    const token = String(req.body?.token || '').trim();
+    const password = String(req.body?.password || '');
+
+    const user = await User.findOne({
+      passwordResetTokenHash: hashToken(token),
+      passwordResetExpiresAt: { $gt: new Date() },
+    }).select('+passwordHash');
+
+    if (!user) {
+      return res.status(400).json({
+        error: 'This reset link is invalid or has expired. Request a new one.',
+        code: 'INVALID_RESET_TOKEN',
+      });
+    }
+
+    user.passwordHash = await User.hashPassword(password);
+    user.passwordResetTokenHash = null;
+    user.passwordResetExpiresAt = null;
+    user.passwordChangedAt = new Date();
+    user.failedLoginCount = 0;
+    user.lockUntil = null;
+    await user.save();
+
+    res.clearCookie('refreshToken', clearCookieOptions());
+    return res.json({ ok: true, message: 'Password updated. You can sign in now.' });
+  } catch (err) {
+    next(err);
+  }
 };
