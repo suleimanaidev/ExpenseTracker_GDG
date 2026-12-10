@@ -2,23 +2,21 @@
  * Which AI providers this server can use, and the OpenAI-compatible ones (OpenAI
  * and Groq) behind one implementation.
  *
- * The app runs with any one key set: GEMINI_API_KEY, ANTHROPIC_API_KEY,
- * OPENAI_API_KEY or GROQ_API_KEY. With several set, they are tried in order and a
- * failure (quota, outage, bad output) moves on to the next. The order defaults to
- * gemini, claude, openai, groq and can be changed with AI_PROVIDER_ORDER, for
+ * The app runs with any one key set: GEMINI_API_KEY, OPENAI_API_KEY or
+ * GROQ_API_KEY. With several set, they are tried in order and a failure
+ * (quota, outage, bad output) moves on to the next. The order defaults to
+ * gemini, openai, groq and can be changed with AI_PROVIDER_ORDER, for
  * example "groq,gemini". Keys are read at call time and never logged.
  */
 
-import { toClaudeMessages } from './claudeService.js';
 import { toOpenAiTools } from './chatTools.js';
 
 const TIMEOUT_MS = 60_000;
 
-export const PROVIDERS = ['gemini', 'claude', 'openai', 'groq'];
+export const PROVIDERS = ['gemini', 'openai', 'groq'];
 
 const KEY_ENV = {
   gemini: 'GEMINI_API_KEY',
-  claude: 'ANTHROPIC_API_KEY',
   openai: 'OPENAI_API_KEY',
   groq: 'GROQ_API_KEY',
 };
@@ -37,7 +35,7 @@ export const isProviderConfigured = (name) => Boolean(process.env[KEY_ENV[name]]
 export const configuredProviders = () => providerOrder().filter(isProviderConfigured);
 
 export const NO_PROVIDER_MESSAGE =
-  'No AI provider is configured. Set one of GEMINI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY or GROQ_API_KEY in backend/.env.';
+  'No AI provider is configured. Set one of GEMINI_API_KEY, OPENAI_API_KEY or GROQ_API_KEY in backend/.env.';
 
 const COMPAT = {
   openai: {
@@ -98,13 +96,30 @@ export async function compatInsight(name, prompt, systemInstruction) {
   };
 }
 
+function toChatMessages(history, question) {
+  const turns = [];
+  for (const entry of (history || []).slice(-6)) {
+    if (!entry || typeof entry.text !== 'string' || entry.text.trim() === '') continue;
+    const role = entry.role === 'user' ? 'user' : 'assistant';
+    const last = turns[turns.length - 1];
+    if (last && last.role === role) last.content += `\n${entry.text}`;
+    else turns.push({ role, content: entry.text });
+  }
+  while (turns.length > 0 && turns[0].role !== 'user') turns.shift();
+
+  const last = turns[turns.length - 1];
+  if (last && last.role === 'user') last.content += `\n${question}`;
+  else turns.push({ role: 'user', content: question });
+  return turns;
+}
+
 export async function compatChat(name, { question, history = [], systemInstruction }) {
   const data = await callCompat(name, {
     model: COMPAT[name].textModel(),
     max_completion_tokens: 600,
     messages: [
       { role: 'system', content: systemInstruction },
-      ...toClaudeMessages(history, question),
+      ...toChatMessages(history, question),
     ],
     tools: toOpenAiTools(),
   });
@@ -123,7 +138,7 @@ export async function compatChat(name, { question, history = [], systemInstructi
   };
 }
 
-// Gemini and Claude read PDFs natively; of the OpenAI-compatible providers only some do.
+// Gemini reads PDFs natively; of the OpenAI-compatible providers only some do.
 export const canReadMime = (name, mimeType) =>
   mimeType !== 'application/pdf' || (COMPAT[name]?.pdf ?? true);
 

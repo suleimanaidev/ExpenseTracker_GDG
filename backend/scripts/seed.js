@@ -1,17 +1,18 @@
 import 'dotenv/config';
 
-import mongoose from 'mongoose';
+import { connectDB } from '../config/db.js';
 import { User } from '../models/User.js';
 import { Category, DEFAULT_CATEGORIES } from '../models/Category.js';
 import { Expense } from '../models/Expense.js';
 import { amountToMinor } from '../utils/financeCalculations.js';
 
-const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/ledger';
-
 async function seed() {
-  console.log(`Connecting to MongoDB: ${mongoUri}...`);
-  await mongoose.connect(mongoUri);
-  console.log('Connected to MongoDB.');
+  console.log('Connecting to Supabase...');
+  const client = await connectDB();
+  if (!client) {
+    throw new Error('Supabase connection failed. Check SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in backend/.env');
+  }
+  console.log('Connected to Supabase.');
 
   console.log('Cleaning up existing demo users and records...');
   const demoEmails = ['admin@ledger.app', 'user@ledger.app', 'demo@ledger.app'];
@@ -128,8 +129,6 @@ async function seed() {
   console.log('Admin: admin@ledger.app / AdminPassword123!');
   console.log('User:  user@ledger.app  / UserPassword123!');
   console.log('------------------------\n');
-
-  await mongoose.disconnect();
 }
 
 seed().catch((err) => {

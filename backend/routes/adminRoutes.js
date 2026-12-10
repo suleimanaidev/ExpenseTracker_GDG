@@ -31,7 +31,7 @@ import { adminLimiter } from '../middleware/rateLimiters.js';
 
 const router = Router();
 
-const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+const objectId = z.string().uuid('Invalid id');
 const rangeQuery = {
   query: z.object({
     range: z.enum(['7d', '30d', '90d', '12m']).optional(),

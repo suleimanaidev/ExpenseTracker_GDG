@@ -1,25 +1,22 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../server.js';
+import { setSupabaseClient } from '../config/db.js';
+import { createMockSupabase } from './helpers/mockSupabase.js';
 import { User } from '../models/User.js';
 import { AuditLog } from '../models/AuditLog.js';
 
-let mongoServer;
 let counter = 0;
 
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
-  await mongoose.connect(mongoServer.getUri());
+beforeAll(() => {
+  setSupabaseClient(createMockSupabase());
   // Lets a test choose the client address with X-Forwarded-For.
   app.set('trust proxy', true);
 });
 
-afterAll(async () => {
+afterAll(() => {
   delete process.env.ENABLE_RATE_LIMITS_IN_TESTS;
-  await mongoose.disconnect();
-  await mongoServer.stop();
+  setSupabaseClient(null);
 });
 
 beforeEach(async () => {

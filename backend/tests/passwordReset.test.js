@@ -1,22 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../server.js';
+import { setSupabaseClient } from '../config/db.js';
+import { createMockSupabase } from './helpers/mockSupabase.js';
 import { User } from '../models/User.js';
 import { generateAccessToken } from '../middleware/auth.js';
 
-let mongoServer;
 let warnSpy;
 
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
-  await mongoose.connect(mongoServer.getUri());
+beforeAll(() => {
+  setSupabaseClient(createMockSupabase());
 });
 
-afterAll(async () => {
-  await mongoose.disconnect();
-  await mongoServer.stop();
+afterAll(() => {
+  setSupabaseClient(null);
 });
 
 beforeEach(async () => {

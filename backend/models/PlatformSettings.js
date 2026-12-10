@@ -1,14 +1,21 @@
-import mongoose from 'mongoose';
+import { createSupabaseModel } from '../utils/supabaseModel.js';
 
-const platformSettingsSchema = new mongoose.Schema(
-  {
-    key: { type: String, unique: true, default: 'default', immutable: true },
-    allowNewSignups: { type: Boolean, default: true },
-    maintenanceMode: { type: Boolean, default: false },
-    defaultAiDailyLimit: { type: Number, min: 0, max: 10000, default: 10 },
-    maxUploadSizeBytes: { type: Number, min: 1, max: 50 * 1024 * 1024, default: 8 * 1024 * 1024 },
+export const PlatformSettings = createSupabaseModel({
+  table: 'platform_settings',
+  fieldMap: {
+    key: 'key',
+    allowNewSignups: 'allow_new_signups',
+    maintenanceMode: 'maintenance_mode',
+    defaultAiDailyLimit: 'default_ai_daily_limit',
+    maxUploadSizeBytes: 'max_upload_size_bytes',
+    createdAt: 'created_at',
+    updatedAt: 'updated_at',
   },
-  { timestamps: true }
-);
-
-export const PlatformSettings = mongoose.model('PlatformSettings', platformSettingsSchema);
+  defaults: {
+    key: 'default',
+    allowNewSignups: true,
+    maintenanceMode: false,
+    defaultAiDailyLimit: 10,
+    maxUploadSizeBytes: 8 * 1024 * 1024,
+  },
+});

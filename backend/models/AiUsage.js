@@ -1,18 +1,22 @@
-import mongoose from 'mongoose';
+import { createSupabaseModel } from '../utils/supabaseModel.js';
+import { User } from './User.js';
 
-const aiUsageSchema = new mongoose.Schema(
-  {
-    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    type: { type: String, enum: ['scan', 'insight', 'chat'], required: true },
-    model: { type: String, default: 'gemini-3.5-flash', maxlength: 100 },
-    tokens: { type: Number, min: 0, default: null },
-    success: { type: Boolean, required: true },
-    latencyMs: { type: Number, min: 0, required: true },
+export const AiUsage = createSupabaseModel({
+  table: 'ai_usage',
+  fieldMap: {
+    user: 'user_id',
+    type: 'type',
+    model: 'model',
+    tokens: 'tokens',
+    success: 'success',
+    latencyMs: 'latency_ms',
+    createdAt: 'created_at',
   },
-  { timestamps: { createdAt: true, updatedAt: false } }
-);
-
-aiUsageSchema.index({ createdAt: -1 });
-aiUsageSchema.index({ user: 1, createdAt: -1 });
-
-export const AiUsage = mongoose.model('AiUsage', aiUsageSchema);
+  defaults: {
+    model: 'gemini-3.5-flash',
+    tokens: null,
+  },
+  populateConfig: {
+    user: { model: () => User },
+  },
+});

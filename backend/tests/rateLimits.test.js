@@ -11,28 +11,25 @@ vi.hoisted(() => {
 });
 
 import request from 'supertest';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../server.js';
+import { setSupabaseClient } from '../config/db.js';
+import { createMockSupabase } from './helpers/mockSupabase.js';
 import { User } from '../models/User.js';
 import { generateAccessToken } from '../middleware/auth.js';
 
-let mongoServer;
 let counter = 0;
 const savedKey = process.env.GEMINI_API_KEY;
 
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
-  await mongoose.connect(mongoServer.getUri());
+beforeAll(() => {
+  setSupabaseClient(createMockSupabase());
   app.set('trust proxy', true);
 });
 
-afterAll(async () => {
+afterAll(() => {
   delete process.env.ENABLE_RATE_LIMITS_IN_TESTS;
   if (savedKey === undefined) delete process.env.GEMINI_API_KEY;
   else process.env.GEMINI_API_KEY = savedKey;
-  await mongoose.disconnect();
-  await mongoServer.stop();
+  setSupabaseClient(null);
 });
 
 beforeEach(async () => {

@@ -1,6 +1,5 @@
 import 'dotenv/config';
 
-import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import { User } from '../models/User.js';
 
@@ -20,7 +19,5 @@ if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
   } catch (error) {
     console.error(`Unable to grant admin privileges: ${error.message}`);
     process.exitCode = 1;
-  } finally {
-    await mongoose.disconnect();
   }
 }

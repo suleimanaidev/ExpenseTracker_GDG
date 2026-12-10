@@ -2,7 +2,7 @@
   "name": "expense-tracker-gdg",
   "version": "1.0.0",
   "private": true,
-  "description": "Ledger — Separated Frontend (Vite) and Backend (Express) Personal Finance Dashboard",
+  "description": "Ledger — Next.js frontend and Express API personal finance dashboard",
   "scripts": {
     "install:all": "cd frontend && npm install && cd ../backend && npm install",
     "dev:frontend": "cd frontend && npm run dev",

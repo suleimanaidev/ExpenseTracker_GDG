@@ -1,25 +1,18 @@
-import mongoose from 'mongoose';
 import { User } from '../models/User.js';
 import { Expense } from '../models/Expense.js';
 
 /**
- * Aggregates platform-wide statistical metrics using MongoDB aggregation pipelines.
+ * Aggregates platform-wide statistical metrics.
  */
 export const getPlatformStats = async () => {
-  const totalUsers = await User.countDocuments();
-
-  const expenseAgg = await Expense.aggregate([
-    {
-      $group: {
-        _id: null,
-        totalTransactions: { $sum: 1 },
-        totalAmountMinor: { $sum: '$amountMinor' },
-      },
-    },
+  const [totalUsers, expenses] = await Promise.all([
+    User.countDocuments(),
+    Expense.find({}).select('amountMinor').lean(),
   ]);
 
-  const totalTransactions = expenseAgg.length > 0 ? expenseAgg[0].totalTransactions : 0;
-  const totalAmountTracked = expenseAgg.length > 0 ? expenseAgg[0].totalAmountMinor / 100 : 0;
+  const totalTransactions = expenses.length;
+  const totalAmountMinor = expenses.reduce((sum, e) => sum + Number(e.amountMinor || 0), 0);
+  const totalAmountTracked = totalAmountMinor / 100;
 
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
@@ -34,37 +27,32 @@ export const getPlatformStats = async () => {
 };
 
 /**
- * Retrieves all registered users with their individual transaction count and spend total
- * using an optimized MongoDB $lookup aggregation pipeline.
+ * Retrieves all registered users with their individual transaction count and spend total.
  */
 export const getUsersWithMetrics = async () => {
-  const users = await User.aggregate([
-    { $sort: { createdAt: -1 } },
-    {
-      $lookup: {
-        from: 'expenses',
-        localField: '_id',
-        foreignField: 'user',
-        as: 'userExpenses',
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        id: { $toString: '$_id' },
-        email: '$email',
-        full_name: { $ifNull: ['$fullName', ''] },
-        joined_at: '$createdAt',
-        txCount: { $size: '$userExpenses' },
-        totalSpent: {
-          $divide: [
-            { $sum: '$userExpenses.amountMinor' },
-            100,
-          ],
-        },
-      },
-    },
+  const [users, expenses] = await Promise.all([
+    User.find({}).sort({ createdAt: -1 }).lean(),
+    Expense.find({}).select('user amountMinor').lean(),
   ]);
 
-  return users;
+  const byUser = new Map();
+  for (const exp of expenses) {
+    const uid = String(exp.user);
+    const prev = byUser.get(uid) || { txCount: 0, totalMinor: 0 };
+    prev.txCount += 1;
+    prev.totalMinor += Number(exp.amountMinor || 0);
+    byUser.set(uid, prev);
+  }
+
+  return users.map((u) => {
+    const stats = byUser.get(String(u.id)) || { txCount: 0, totalMinor: 0 };
+    return {
+      id: String(u.id),
+      email: u.email,
+      full_name: u.fullName || '',
+      joined_at: u.createdAt,
+      txCount: stats.txCount,
+      totalSpent: stats.totalMinor / 100,
+    };
+  });
 };

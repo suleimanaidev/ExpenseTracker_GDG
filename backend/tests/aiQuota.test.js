@@ -1,35 +1,30 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import crypto from 'node:crypto';
 import request from 'supertest';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../server.js';
+import { setSupabaseClient } from '../config/db.js';
+import { createMockSupabase } from './helpers/mockSupabase.js';
 import { User } from '../models/User.js';
 import { AiDailyCounter } from '../models/AiDailyCounter.js';
 import { generateAccessToken } from '../middleware/auth.js';
 import { generateAIInsight } from '../services/aiService.js';
 import { scanBillWithGemini } from '../services/billScanService.js';
-import { karachiDay, reserveClaudeCall, reserveDailyAiRequest } from '../services/aiQuota.js';
+import { karachiDay, reserveDailyAiRequest } from '../services/aiQuota.js';
 
-let mongoServer;
-
-const ENV_KEYS = ['GLOBAL_AI_DAILY_CAP', 'CLAUDE_BACKUP_DAILY_CAP', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY'];
+const ENV_KEYS = ['GLOBAL_AI_DAILY_CAP', 'GEMINI_API_KEY'];
 const savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
-  await mongoose.connect(mongoServer.getUri());
-  await AiDailyCounter.init();
+beforeAll(() => {
+  setSupabaseClient(createMockSupabase());
 });
 
-afterAll(async () => {
-  await mongoose.disconnect();
-  await mongoServer.stop();
+afterAll(() => {
+  setSupabaseClient(null);
 });
 
 beforeEach(async () => {
   await Promise.all([User.deleteMany({}), AiDailyCounter.deleteMany({})]);
   delete process.env.GLOBAL_AI_DAILY_CAP;
-  delete process.env.CLAUDE_BACKUP_DAILY_CAP;
 });
 
 afterEach(() => {
@@ -46,7 +41,7 @@ const makeUser = async (email, extra = {}) =>
 
 const as = (user) => ({ Authorization: `Bearer ${generateAccessToken(user)}` });
 
-const oid = () => new mongoose.Types.ObjectId();
+const oid = () => crypto.randomUUID();
 
 describe('Karachi day', () => {
   it('rolls over at midnight in Pakistan, not at UTC midnight', () => {
@@ -107,18 +102,6 @@ describe('daily AI counter', () => {
     const global = await AiDailyCounter.findOne({ scope: 'global' });
     expect(global.count).toBe(1);
     expect((await reserveDailyAiRequest({ userId: oid(), limit: 5 })).ok).toBe(true);
-  });
-
-  it('caps the paid Claude backup separately', async () => {
-    process.env.CLAUDE_BACKUP_DAILY_CAP = '2';
-    expect(await reserveClaudeCall()).toBe(true);
-    expect(await reserveClaudeCall()).toBe(true);
-    expect(await reserveClaudeCall()).toBe(false);
-  });
-
-  it('has no Claude cap unless one is configured', async () => {
-    for (let i = 0; i < 5; i += 1) expect(await reserveClaudeCall()).toBe(true);
-    expect(await AiDailyCounter.countDocuments({ scope: 'claude' })).toBe(0);
   });
 });
 
@@ -197,42 +180,5 @@ describe('daily limit over HTTP', () => {
     const blocked = await request(app).post('/api/insight').set(as(b)).send({});
     expect(blocked.status).toBe(429);
     expect(blocked.body.code).toBe('AI_GLOBAL_CAP_REACHED');
-  });
-});
-
-describe('the Claude backup cap does not stop the app', () => {
-  it('skips Claude once capped and still uses the next provider', async () => {
-    process.env.GEMINI_API_KEY = '';
-    process.env.ANTHROPIC_API_KEY = 'c';
-    process.env.CLAUDE_BACKUP_DAILY_CAP = '1';
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    process.env.GROQ_API_KEY = 'g';
-
-    const calls = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url) => {
-        calls.push(String(url));
-        if (String(url).includes('anthropic')) return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ content: [{ type: 'text', text: 'claude answer' }] }) };
-        return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: 'groq answer' } }] }) };
-      })
-    );
-
-    expect((await generateAIInsight('p', 's')).insight).toBe('claude answer');
-    expect((await generateAIInsight('p', 's')).insight).toBe('groq answer');
-    delete process.env.GROQ_API_KEY;
-  });
-
-  it('returns a clear cap message when Claude is the only provider and it is capped', async () => {
-    process.env.GEMINI_API_KEY = '';
-    process.env.ANTHROPIC_API_KEY = 'c';
-    process.env.CLAUDE_BACKUP_DAILY_CAP = '1';
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await reserveClaudeCall();
-
-    await expect(generateAIInsight('p', 's')).rejects.toMatchObject({ publicCode: 'AI_BACKUP_CAP_REACHED' });
-
-    const scan = await scanBillWithGemini({ buffer: Buffer.from('x'), mimeType: 'image/png', categories: [] });
-    expect(scan).toMatchObject({ ok: false, code: 'AI_BACKUP_CAP_REACHED' });
   });
 });

@@ -27,7 +27,7 @@ router.use(authenticate);
 // ────────────────────────── validation schemas ──────────────────────────
 
 const idParamSchema = z.object({
-  id: z.string().regex(/^[a-fA-F0-9]{24}$/, 'Invalid bill id'),
+  id: z.string().uuid('Invalid bill id'),
 });
 
 /**

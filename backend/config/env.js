@@ -6,7 +6,13 @@ const DEVELOPMENT_SECRETS = new Set([
 export function validateEnvironment(environment = process.env) {
   if (environment.NODE_ENV !== 'production') return;
 
-  const required = ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'FRONTEND_URL'];
+  const required = [
+    'SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'JWT_ACCESS_SECRET',
+    'JWT_REFRESH_SECRET',
+    'FRONTEND_URL',
+  ];
   const missing = required.filter((name) => !environment[name]?.trim());
   if (missing.length) {
     throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);
@@ -19,5 +25,6 @@ export function validateEnvironment(environment = process.env) {
     }
   }
 
+  new URL(environment.SUPABASE_URL);
   new URL(environment.FRONTEND_URL);
 }

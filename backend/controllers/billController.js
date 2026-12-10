@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
 import { Bill } from '../models/Bill.js';
+import { isValidId } from '../utils/supabaseModel.js';
 import { Category } from '../models/Category.js';
 import { Expense } from '../models/Expense.js';
 import {
@@ -36,7 +36,7 @@ const MAX_ITEMS = 200;
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 
-const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+const isValidObjectId = (id) => isValidId(id);
 
 /** Escapes a user-supplied string before it is embedded in a RegExp. */
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -126,7 +126,7 @@ export const buildBillPayload = async (userId, body, existing = null) => {
       // collide with every other one on (user, vendor, invoiceNumber). Setting
       // the path to undefined makes Mongoose write a `$unset`, which clears an
       // existing value and omits the field entirely on a new document.
-      bill.set('invoiceNumber', undefined);
+      bill.invoiceNumber = null;
     } else {
       bill.invoiceNumber = String(raw).trim().slice(0, 120);
     }
@@ -753,7 +753,7 @@ export const getBillFile = async (req, res, next) => {
       return res.status(404).json({ error: 'This bill has no attached document' });
     }
 
-    const { stream, mimeType, filename } = await openBillFile(bill.file.storageKey);
+    const { stream, mimeType, filename } = await openBillFile(bill.file.storageKey, bill.file);
 
     // Prevents the browser from sniffing content and reinterpreting it, which
     // would let a stored file be executed as script by the SPA's origin.

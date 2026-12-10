@@ -4,9 +4,7 @@ import {
   NOTHING_READABLE,
   detectNonBill,
 } from '../schemas/billSchema.js';
-import { claudeScanBill } from './claudeService.js';
 import { canReadMime, compatScanBill, configuredProviders } from './aiProviders.js';
-import { BACKUP_CAP_MESSAGE, reserveClaudeCall } from './aiQuota.js';
 
 /**
  * AI Bill Scanner — uploads a bill to Google Gemini (multimodal) and returns
@@ -300,8 +298,7 @@ const scanWithProvider = async (name, { buffer, mimeType, categories }) => {
       prompt: buildPrompt(buildCategoryList(categories)),
       schema: GEMINI_BILL_RESPONSE_SCHEMA,
     };
-    const parsed =
-      name === 'claude' ? await claudeScanBill(request) : await compatScanBill(name, request);
+    const parsed = await compatScanBill(name, request);
 
     const refusal = detectNonBill(parsed);
     if (refusal) {
@@ -332,19 +329,8 @@ export const scanBillWithGemini = async (params) => {
   if (chain.length === 0) return scanWithGemini(params);
 
   let firstFailure = null;
-  let capFailure = null;
   for (const name of chain) {
     if (name !== 'gemini' && !canReadMime(name, params.mimeType)) continue;
-
-    if (name === 'claude' && !(await reserveClaudeCall())) {
-      capFailure = {
-        ok: false,
-        code: 'AI_BACKUP_CAP_REACHED',
-        error: BACKUP_CAP_MESSAGE,
-        retryable: false,
-      };
-      continue;
-    }
 
     if (name !== 'gemini') console.warn(`[billScan] trying ${name}`);
     const result =
@@ -355,7 +341,6 @@ export const scanBillWithGemini = async (params) => {
   }
 
   return (
-    capFailure ||
     firstFailure || {
       ok: false,
       code: 'AI_ERROR',

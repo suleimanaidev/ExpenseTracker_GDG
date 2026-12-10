@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
 import crypto from 'node:crypto';
+import { isValidId } from '../utils/supabaseModel.js';
 import { User } from '../models/User.js';
 import { Expense } from '../models/Expense.js';
 import { Bill } from '../models/Bill.js';
@@ -21,7 +21,6 @@ import { getAiQuotaSnapshot } from '../services/aiQuota.js';
 
 const ADMIN_CACHE_SECONDS = 60;
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const toObjectId = (value) => new mongoose.Types.ObjectId(value);
 const parsePage = (value) => Math.min(Math.max(Number.parseInt(value, 10) || 1, 1), 100000);
 const parseLimit = (value) => Math.min(Math.max(Number.parseInt(value, 10) || 25, 1), 100);
 
@@ -39,49 +38,57 @@ const dateFilter = (from, to, field) => ({
   [field]: { ...(from ? { $gte: new Date(from) } : {}), ...(to ? { $lte: new Date(to) } : {}) },
 });
 
-const userMetricsPipeline = (match, sort, skip, limit) => [
-  { $match: match },
-  { $sort: sort },
-  {
-    $lookup: {
-      from: 'expenses',
-      let: { userId: '$_id' },
-      pipeline: [
-        { $match: { $expr: { $eq: ['$user', '$$userId'] } } },
-        { $group: { _id: null, count: { $sum: 1 }, totalMinor: { $sum: '$amountMinor' } } },
-      ],
-      as: 'expenseMetrics',
-    },
-  },
-  { $lookup: { from: 'bills', localField: '_id', foreignField: 'user', as: 'bills' } },
-  {
-    $facet: {
-      rows: [
-        { $skip: skip },
-        { $limit: limit },
-        {
-          $project: {
-            id: { $toString: '$_id' },
-            fullName: 1,
-            email: 1,
-            isAdmin: 1,
-            isSuspended: 1,
-            lockUntil: 1,
-            isLocked: { $gt: ['$lockUntil', '$$NOW'] },
-            createdAt: 1,
-            lastLoginAt: 1,
-            monthlyBudget: 1,
-            currency: 1,
-            expenseCount: { $ifNull: [{ $arrayElemAt: ['$expenseMetrics.count', 0] }, 0] },
-            totalSpent: { $divide: [{ $ifNull: [{ $arrayElemAt: ['$expenseMetrics.totalMinor', 0] }, 0] }, 100] },
-            billsCount: { $size: '$bills' },
-          },
-        },
-      ],
-      total: [{ $count: 'count' }],
-    },
-  },
-];
+async function fetchUsersWithMetrics(match, sortSpec, skip, limit) {
+  const [users, total] = await Promise.all([
+    User.find(match).sort(sortSpec).skip(skip).limit(limit).lean(),
+    User.countDocuments(match),
+  ]);
+  const userIds = users.map((u) => String(u.id));
+  const [expenses, bills] = userIds.length
+    ? await Promise.all([
+        Expense.find({ user: { $in: userIds } }).select('user amountMinor').lean(),
+        Bill.find({ user: { $in: userIds } }).select('user').lean(),
+      ])
+    : [[], []];
+
+  const expMap = new Map();
+  for (const e of expenses) {
+    const uid = String(e.user);
+    const cur = expMap.get(uid) || { count: 0, totalMinor: 0 };
+    cur.count += 1;
+    cur.totalMinor += Number(e.amountMinor || 0);
+    expMap.set(uid, cur);
+  }
+  const billCountMap = new Map();
+  for (const b of bills) {
+    const uid = String(b.user);
+    billCountMap.set(uid, (billCountMap.get(uid) || 0) + 1);
+  }
+
+  const now = Date.now();
+  const rows = users.map((u) => {
+    const uid = String(u.id);
+    const exp = expMap.get(uid) || { count: 0, totalMinor: 0 };
+    return {
+      id: uid,
+      fullName: u.fullName,
+      email: u.email,
+      isAdmin: u.isAdmin,
+      isSuspended: u.isSuspended,
+      lockUntil: u.lockUntil,
+      isLocked: Boolean(u.lockUntil && new Date(u.lockUntil).getTime() > now),
+      createdAt: u.createdAt,
+      lastLoginAt: u.lastLoginAt,
+      monthlyBudget: u.monthlyBudget,
+      currency: u.currency,
+      expenseCount: exp.count,
+      totalSpent: exp.totalMinor / 100,
+      billsCount: billCountMap.get(uid) || 0,
+    };
+  });
+
+  return { rows, total };
+}
 
 export const getStats = async (req, res, next) => {
   try {
@@ -118,12 +125,12 @@ export const getUsers = async (req, res, next) => {
     const sortDirection = String(sort).startsWith('-') ? -1 : 1;
     const pageNumber = parsePage(page);
     const pageSize = parseLimit(limit);
-    const [result] = await User.aggregate(userMetricsPipeline(
+    const result = await fetchUsersWithMetrics(
       match,
       { [sortField]: sortDirection },
       (pageNumber - 1) * pageSize,
       pageSize
-    ));
+    );
     await writeAuditLog({
       actor: req.user._id,
       action: 'user.list.view',
@@ -136,8 +143,8 @@ export const getUsers = async (req, res, next) => {
       pagination: {
         page: pageNumber,
         limit: pageSize,
-        total: result.total[0]?.count || 0,
-        pages: Math.ceil((result.total[0]?.count || 0) / pageSize),
+        total: result.total,
+        pages: Math.ceil(result.total / pageSize),
       },
     });
   } catch (err) {
@@ -150,24 +157,50 @@ export const getCharts = async (req, res, next) => {
     const range = ['7d', '30d', '90d', '12m'].includes(req.query.range) ? req.query.range : '30d';
     const payload = await remember(`admin:charts:${range}`, ADMIN_CACHE_SECONDS, async () => {
     const { start, end } = dateFromRange(range);
-    const [signups, volume, categories, billsByStatus] = await Promise.all([
-      User.aggregate([
-        { $match: { createdAt: { $gte: start, $lte: end } } },
-        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
-        { $sort: { _id: 1 } },
-      ]),
-      Expense.aggregate([
-        { $match: { date: { $gte: start, $lte: end } } },
-        { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$date' } }, totalMinor: { $sum: '$amountMinor' } } },
-        { $sort: { _id: 1 } },
-      ]),
-      Expense.aggregate([
-        { $group: { _id: '$category', totalMinor: { $sum: '$amountMinor' }, count: { $sum: 1 } } },
-        { $sort: { totalMinor: -1 } },
-        { $limit: 10 },
-      ]),
-      Bill.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
+    const [recentUsers, recentExpenses, allExpenses, allBills] = await Promise.all([
+      User.find({ createdAt: { $gte: start, $lte: end } }).select('createdAt').lean(),
+      Expense.find({ date: { $gte: start, $lte: end } }).select('date amountMinor').lean(),
+      Expense.find({}).select('category amountMinor').lean(),
+      Bill.find({}).select('status').lean(),
     ]);
+
+    const signupMap = new Map();
+    for (const u of recentUsers) {
+      const day = new Date(u.createdAt).toISOString().slice(0, 10);
+      signupMap.set(day, (signupMap.get(day) || 0) + 1);
+    }
+    const signups = Array.from(signupMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([_id, count]) => ({ _id, count }));
+
+    const volumeMap = new Map();
+    for (const e of recentExpenses) {
+      const month = new Date(e.date).toISOString().slice(0, 7);
+      volumeMap.set(month, (volumeMap.get(month) || 0) + Number(e.amountMinor || 0));
+    }
+    const volume = Array.from(volumeMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([_id, totalMinor]) => ({ _id, totalMinor }));
+
+    const catMap = new Map();
+    for (const e of allExpenses) {
+      const cur = catMap.get(e.category) || { totalMinor: 0, count: 0 };
+      cur.totalMinor += Number(e.amountMinor || 0);
+      cur.count += 1;
+      catMap.set(e.category, cur);
+    }
+    const categories = Array.from(catMap.entries())
+      .map(([_id, v]) => ({ _id, ...v }))
+      .sort((a, b) => b.totalMinor - a.totalMinor)
+      .slice(0, 10);
+
+    const billMap = new Map();
+    for (const b of allBills) {
+      billMap.set(b.status, (billMap.get(b.status) || 0) + 1);
+    }
+    const billsByStatus = Array.from(billMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([_id, count]) => ({ _id, count }));
     return {
       signups,
       volume: volume.map((row) => ({ ...row, total: row.totalMinor / 100 })),
@@ -215,7 +248,7 @@ export const getOverviewStats = async (req, res, next) => {
 
 export const getUserDetail = async (req, res, next) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.userId)) return res.status(404).json({ error: 'User not found' });
+    if (!isValidId(req.params.userId)) return res.status(404).json({ error: 'User not found' });
     const user = await User.findById(req.params.userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
     const [expenses, bills] = await Promise.all([
@@ -327,27 +360,23 @@ export const getAiUsage = async (req, res, next) => {
   try {
     const page = parsePage(req.query.page);
     const limit = parseLimit(req.query.limit);
-    const [rows, summary] = await Promise.all([
+    const [rows, allUsage] = await Promise.all([
       AiUsage.find({})
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('user', 'email fullName')
         .lean(),
-      AiUsage.aggregate([
-        {
-          $group: {
-            _id: null,
-            calls: { $sum: 1 },
-            successes: { $sum: { $cond: ['$success', 1, 0] } },
-            averageLatencyMs: { $avg: '$latencyMs' },
-          },
-        },
-      ]),
+      AiUsage.find({}).select('success latencyMs').lean(),
     ]);
+    const calls = allUsage.length;
+    const successes = allUsage.filter((u) => u.success).length;
+    const averageLatencyMs = calls
+      ? allUsage.reduce((sum, u) => sum + Number(u.latencyMs || 0), 0) / calls
+      : 0;
     return res.json({
       usage: rows,
-      summary: summary[0] || { calls: 0, successes: 0, averageLatencyMs: 0 },
+      summary: { calls, successes, averageLatencyMs },
       pagination: { page, limit },
     });
   } catch (err) {
@@ -358,21 +387,34 @@ export const getAiUsage = async (req, res, next) => {
 export const adminAiChat = async (req, res, next) => {
   try {
     const question = req.body.question.trim();
-    const [users, expenseSummary, billSummary] = await Promise.all([
+    const [users, allExpenses, allBills] = await Promise.all([
       User.find({}).select('email fullName isAdmin isSuspended createdAt lastLoginAt monthlyBudget currency').sort({ createdAt: -1 }).limit(500).lean(),
-      Expense.aggregate([
-        { $group: { _id: '$user', count: { $sum: 1 }, totalMinor: { $sum: '$amountMinor' }, categories: { $addToSet: '$category' } } },
-      ]),
-      Bill.aggregate([
-        { $group: { _id: '$user', count: { $sum: 1 }, totalMinor: { $sum: '$totalMinor' }, unpaid: { $sum: { $cond: [{ $ne: ['$status', 'paid'] }, 1, 0] } } } },
-      ]),
+      Expense.find({}).select('user amountMinor category').lean(),
+      Bill.find({}).select('user totalMinor status').lean(),
     ]);
 
-    const expenseByUser = new Map(expenseSummary.map((row) => [String(row._id), row]));
-    const billByUser = new Map(billSummary.map((row) => [String(row._id), row]));
+    const expenseByUser = new Map();
+    for (const e of allExpenses) {
+      const uid = String(e.user);
+      const cur = expenseByUser.get(uid) || { count: 0, totalMinor: 0, categories: new Set() };
+      cur.count += 1;
+      cur.totalMinor += Number(e.amountMinor || 0);
+      if (e.category) cur.categories.add(e.category);
+      expenseByUser.set(uid, cur);
+    }
+    const billByUser = new Map();
+    for (const b of allBills) {
+      const uid = String(b.user);
+      const cur = billByUser.get(uid) || { count: 0, totalMinor: 0, unpaid: 0 };
+      cur.count += 1;
+      cur.totalMinor += Number(b.totalMinor || 0);
+      if (b.status !== 'paid') cur.unpaid += 1;
+      billByUser.set(uid, cur);
+    }
     const directory = users.map((user) => {
       const expenses = expenseByUser.get(String(user._id)) || {};
       const bills = billByUser.get(String(user._id)) || {};
+      const categoriesArr = expenses.categories ? Array.from(expenses.categories) : [];
       return {
         id: String(user._id),
         name: user.fullName || 'Unnamed user',
@@ -385,7 +427,7 @@ export const adminAiChat = async (req, res, next) => {
         currency: user.currency,
         expenseCount: expenses.count || 0,
         totalSpent: (expenses.totalMinor || 0) / 100,
-        categories: expenses.categories || [],
+        categories: categoriesArr,
         billCount: bills.count || 0,
         billTotal: (bills.totalMinor || 0) / 100,
         unpaidBills: bills.unpaid || 0,
@@ -450,7 +492,7 @@ export const getPlatformExpenses = async (req, res, next) => {
     const limit = parseLimit(req.query.limit);
     const filter = { ...parseDateFilters(req.query, 'date') };
     if (req.query.category) filter.category = new RegExp(`^${escapeRegex(req.query.category)}$`, 'i');
-    if (mongoose.Types.ObjectId.isValid(req.query.user)) filter.user = req.query.user;
+    if (isValidId(req.query.user)) filter.user = req.query.user;
     const [expenses, total] = await Promise.all([
       Expense.find(filter).sort({ date: -1 }).skip((page - 1) * limit).limit(limit).populate('user', 'email fullName').lean(),
       Expense.countDocuments(filter),
@@ -469,7 +511,7 @@ export const getPlatformBills = async (req, res, next) => {
     const filter = { ...parseDateFilters(req.query, 'issueDate') };
     if (req.query.status) filter.status = req.query.status;
     if (req.query.vendor) filter.vendor = new RegExp(escapeRegex(req.query.vendor), 'i');
-    if (mongoose.Types.ObjectId.isValid(req.query.user)) filter.user = req.query.user;
+    if (isValidId(req.query.user)) filter.user = req.query.user;
     const [bills, total] = await Promise.all([
       Bill.find(filter).sort({ issueDate: -1 }).skip((page - 1) * limit).limit(limit).select('-file.storageKey').populate('user', 'email fullName').lean(),
       Bill.countDocuments(filter),
@@ -483,21 +525,23 @@ export const getPlatformBills = async (req, res, next) => {
 
 export const getAdminBillFile = async (req, res, next) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.billId)) return res.status(404).json({ error: 'Bill not found' });
-    const bill = await Bill.findById(req.params.billId).select('file user');
-    if (!bill?.file?.storageKey) return res.status(404).json({ error: 'Attachment not found' });
-    const file = await openBillFile(bill.file.storageKey);
-    await writeAuditLog({
-      actor: req.user._id,
-      action: 'private_file.view',
-      targetType: 'Bill',
-      targetId: bill._id,
-      metadata: { ownerId: String(bill.user) },
-      req,
-    });
-    res.setHeader('Content-Type', file.mimeType);
-    res.setHeader('Content-Disposition', `inline; filename="${file.filename.replace(/["\r\n]/g, '_')}"`);
-    return file.stream.pipe(res);
+    if (isValidId(req.params.billId)) {
+      const bill = await Bill.findById(req.params.billId).select('file user');
+      if (!bill?.file?.storageKey) return res.status(404).json({ error: 'Attachment not found' });
+      const file = await openBillFile(bill.file.storageKey, bill.file);
+      await writeAuditLog({
+        actor: req.user._id,
+        action: 'private_file.view',
+        targetType: 'Bill',
+        targetId: bill._id,
+        metadata: { ownerId: String(bill.user) },
+        req,
+      });
+      res.setHeader('Content-Type', file.mimeType);
+      res.setHeader('Content-Disposition', `inline; filename="${file.filename.replace(/["\r\n]/g, '_')}"`);
+      return file.stream.pipe(res);
+    }
+    return res.status(404).json({ error: 'Bill not found' });
   } catch (err) {
     next(err);
   }
@@ -607,7 +651,7 @@ export const getUserExpenses = async (req, res, next) => {
   try {
     const { userId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(userId)) {
+    if (!isValidId(userId)) {
       return res.status(404).json({ error: 'User not found' });
     }
 
@@ -632,42 +676,37 @@ export const getPlatformCategories = async (req, res, next) => {
     const match = {};
     if (req.query.search) match.name = new RegExp(escapeRegex(req.query.search), 'i');
 
-    const [categories, total] = await Promise.all([
-      Category.aggregate([
-        { $match: match },
-        { $sort: { createdAt: -1 } },
-        { $skip: (page - 1) * limit },
-        { $limit: limit },
-        {
-          $lookup: {
-            from: 'expenses',
-            let: { userId: '$user', categoryName: '$name' },
-            pipeline: [
-              {
-                $match: {
-                  $expr: { $and: [{ $eq: ['$user', '$$userId'] }, { $eq: ['$category', '$$categoryName'] }] },
-                },
-              },
-              { $group: { _id: null, count: { $sum: 1 }, totalMinor: { $sum: '$amountMinor' } } },
-            ],
-            as: 'usage',
-          },
-        },
-        {
-          $lookup: { from: 'users', localField: 'user', foreignField: '_id', as: 'owner' },
-        },
-        {
-          $project: {
-            name: 1,
-            createdAt: 1,
-            ownerEmail: { $arrayElemAt: ['$owner.email', 0] },
-            expenseCount: { $ifNull: [{ $arrayElemAt: ['$usage.count', 0] }, 0] },
-            totalSpent: { $divide: [{ $ifNull: [{ $arrayElemAt: ['$usage.totalMinor', 0] }, 0] }, 100] },
-          },
-        },
-      ]),
+    const [catRows, total] = await Promise.all([
+      Category.find(match).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('user', 'email').lean(),
       Category.countDocuments(match),
     ]);
+
+    const ownerIds = [...new Set(catRows.map((c) => (c.user && typeof c.user === 'object' ? String(c.user.id) : String(c.user))))];
+    const expenses = ownerIds.length
+      ? await Expense.find({ user: { $in: ownerIds } }).select('user category amountMinor').lean()
+      : [];
+    const usageMap = new Map();
+    for (const e of expenses) {
+      const key = `${e.user}:${e.category}`;
+      const cur = usageMap.get(key) || { count: 0, totalMinor: 0 };
+      cur.count += 1;
+      cur.totalMinor += Number(e.amountMinor || 0);
+      usageMap.set(key, cur);
+    }
+
+    const categories = catRows.map((c) => {
+      const uid = c.user && typeof c.user === 'object' ? String(c.user.id) : String(c.user);
+      const ownerEmail = c.user && typeof c.user === 'object' ? c.user.email : null;
+      const usage = usageMap.get(`${uid}:${c.name}`) || { count: 0, totalMinor: 0 };
+      return {
+        id: String(c.id),
+        name: c.name,
+        createdAt: c.createdAt,
+        ownerEmail,
+        expenseCount: usage.count,
+        totalSpent: usage.totalMinor / 100,
+      };
+    });
 
     await writeAuditLog({ actor: req.user._id, action: 'categories.list.view', targetType: 'Category', metadata: { page, limit }, req });
     return res.json({ categories, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });

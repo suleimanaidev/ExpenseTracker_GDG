@@ -1,7 +1,8 @@
+import { getSupabase } from '../config/db.js';
 import { AiDailyCounter } from '../models/AiDailyCounter.js';
 
 /**
- * Daily AI quotas, counted in MongoDB.
+ * Daily AI quotas, counted in Supabase PostgreSQL.
  *
  * "Today" is the calendar day in Asia/Karachi, so every limit resets at local
  * midnight rather than at UTC midnight (05:00 in Pakistan).
@@ -45,30 +46,25 @@ const capFromEnv = (name) => {
 /** Reserves one unit on `key` if it is still under `limit`. Resolves true or false. */
 async function reserve({ key, scope, user = null, day, limit }) {
   if (limit <= 0) return false;
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase client is not configured');
 
-  // A duplicate-key error means either "already at the limit" or "another request
-  // created today's document a moment ago". Retrying tells them apart: in the second
-  // case the filter now matches the new document and the update succeeds.
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      await AiDailyCounter.findOneAndUpdate(
-        { key, count: { $lt: limit } },
-        {
-          $inc: { count: 1 },
-          $setOnInsert: { scope, user, day, expiresAt: expiryFor() },
-        },
-        { upsert: true }
-      );
-      return true;
-    } catch (error) {
-      if (error?.code !== 11000) throw error;
-    }
-  }
-  return false;
+  const { data, error } = await supabase.rpc('reserve_ai_daily_counter', {
+    p_key: key,
+    p_scope: scope,
+    p_user_id: user ? String(user) : null,
+    p_day: day,
+    p_limit: limit,
+    p_expires_at: expiryFor().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  return Boolean(data);
 }
 
 async function release(key) {
-  await AiDailyCounter.updateOne({ key, count: { $gt: 0 } }, { $inc: { count: -1 } });
+  const supabase = getSupabase();
+  if (!supabase) return;
+  await supabase.rpc('release_ai_daily_counter', { p_key: key });
 }
 
 /**
@@ -103,15 +99,6 @@ export async function reserveDailyAiRequest({ userId, limit }) {
   return { ok: true };
 }
 
-/** One call to the paid Claude backup. False once today's cap is spent. */
-export async function reserveClaudeCall() {
-  const cap = capFromEnv('CLAUDE_BACKUP_DAILY_CAP');
-  if (cap === null) return true;
-
-  const day = karachiDay();
-  return reserve({ key: `claude:${day}`, scope: 'claude', day, limit: cap });
-}
-
 /** Today's AI usage and caps, for the admin System page. */
 export async function getAiQuotaSnapshot() {
   const day = karachiDay();
@@ -125,12 +112,8 @@ export async function getAiQuotaSnapshot() {
     requestsToday: used('user'),
     usersToday: of('user').length,
     global: { used: used('global'), cap: capFromEnv('GLOBAL_AI_DAILY_CAP') },
-    claude: { used: used('claude'), cap: capFromEnv('CLAUDE_BACKUP_DAILY_CAP') },
   };
 }
-
-export const BACKUP_CAP_MESSAGE =
-  'The backup AI service has reached its daily limit. Please try again tomorrow, or enter the details manually.';
 
 export const GLOBAL_CAP_MESSAGE =
   'Ledger AI has reached its daily capacity. Please try again tomorrow.';

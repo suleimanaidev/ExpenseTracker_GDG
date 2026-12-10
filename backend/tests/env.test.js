@@ -8,13 +8,14 @@ describe('production environment validation', () => {
   });
 
   it('reports missing production configuration', () => {
-    expect(() => validateEnvironment({ NODE_ENV: 'production' })).toThrow('MONGODB_URI');
+    expect(() => validateEnvironment({ NODE_ENV: 'production' })).toThrow('SUPABASE_URL');
   });
 
   it('accepts a complete production configuration', () => {
     expect(() => validateEnvironment({
       NODE_ENV: 'production',
-      MONGODB_URI: 'mongodb://database/ledger',
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'service-role-secret-key',
       JWT_ACCESS_SECRET: 'unique-access-secret-that-is-long-enough',
       JWT_REFRESH_SECRET: 'unique-refresh-secret-that-is-long-enough',
       FRONTEND_URL: 'https://ledger.example.com',

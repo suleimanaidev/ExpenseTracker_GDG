@@ -1,14 +1,15 @@
-# Ledger — Backend (Express + MongoDB)
+# Ledger — Backend (Express + Supabase)
 
 Express REST API for the **Ledger** personal finance app.
 
 - **Runtime**: Node.js + Express 4 (ESM)
-- **Database**: MongoDB via Mongoose 8 (documents + GridFS for bill attachments)
+- **Database**: Supabase Postgres through `@supabase/supabase-js` (legacy Mongoose adapter remains in the codebase)
+- **Files**: Private Supabase Storage bucket for bill attachments
 - **Auth**: short-lived JWT access token (`Authorization: Bearer`) plus a rotating
   `httpOnly` refresh-token cookie
 - **Validation**: Zod
 - **Security**: Helmet, CORS allowlist, bcrypt, layered rate limiting
-- **AI**: Google Gemini (key stays server-side, never exposed to the browser)
+- **AI**: Gemini with OpenAI and Groq fallback providers (keys stay server-side)
 
 ---
 
@@ -17,7 +18,7 @@ Express REST API for the **Ledger** personal finance app.
 ```
 backend/
 ├── config/
-│   ├── db.js                 Mongoose connection, health and ping helpers
+│   ├── db.js                 Supabase client, health and ping helpers
 │   └── env.js                Production environment validation
 ├── controllers/              Request handlers (auth, profile, categories, expenses,
 │                             bills, bill scan, AI, admin)
@@ -36,15 +37,14 @@ backend/
 ├── services/
 │   ├── aiService.js          Gemini chat and monthly analysis
 │   ├── billScanService.js    Document extraction for bill scans
-│   ├── billStorageService.js GridFS (or Cloudinary) attachment storage
+│   ├── billStorageService.js Supabase Storage (or Cloudinary) attachment storage
 │   ├── auditService.js       Append-only admin audit log
 │   └── statsService.js       Aggregations for the admin dashboard
 ├── utils/                    Money math, bill math, file signatures, AI input helpers
 ├── scripts/
 │   ├── seed.js                       Demo users and sample expenses
-│   ├── create-admin.js               Grant admin to an existing user
-│   └── migrate-supabase-to-mongo.js  One-off legacy import
-├── tests/                    Vitest + Supertest + mongodb-memory-server
+│   └── create-admin.js               Grant admin to an existing user
+├── tests/                    Vitest + Supertest + Supabase-compatible mocks
 └── server.js                 App entry point
 ```
 
@@ -60,26 +60,26 @@ cp .env.example .env      # PowerShell: Copy-Item .env.example .env
 |---|---|---|
 | `PORT` | Express port | `5000` |
 | `NODE_ENV` | Runtime mode | `development` |
-| `MONGODB_URI` | Mongoose connection string | `mongodb://127.0.0.1:27017/ledger` |
+| `SUPABASE_URL` | Supabase project URL | required |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service role key | required |
+| `SUPABASE_STORAGE_BUCKET` | Private bill attachment bucket | `bill-attachments` |
 | `JWT_ACCESS_SECRET` | Signs short-lived access tokens | development default |
 | `JWT_REFRESH_SECRET` | Signs and verifies refresh tokens | development default |
-| `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GROQ_API_KEY` | AI providers; any single key is enough, several are tried in order | empty |
-| `AI_PROVIDER_ORDER` | Provider order, e.g. `groq,gemini` | `gemini,claude,openai,groq` |
-| `GLOBAL_AI_DAILY_CAP` / `CLAUDE_BACKUP_DAILY_CAP` | Optional daily caps (all users / paid Claude backup) | unset |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` / `GROQ_API_KEY` | AI providers; any single key is enough, several are tried in order | empty |
+| `AI_PROVIDER_ORDER` | Provider order, e.g. `groq,gemini` | `gemini,openai,groq` |
+| `GLOBAL_AI_DAILY_CAP` | Optional daily cap across all users | unset |
 | `REDIS_URL` | Shared rate-limit counters and admin cache (optional locally) | unset (memory) |
 | `RATE_LIMIT_PREFIX` | Redis key prefix for limiters | `ledger:rl:` |
 | `TRUST_PROXY` | Proxy hops trusted for `req.ip` | `1` in production, off in development |
-| `FRONTEND_URL` | CORS origin for the Vite app | `http://localhost:5173` |
+| `FRONTEND_URL` | CORS origin for the Next.js app | `http://localhost:3000` |
 | `ADMIN_RATE_LIMIT_PER_MINUTE` | Admin API requests per minute | `120` |
 | `DEFAULT_AI_DAILY_LIMIT` | Daily AI requests per type for new accounts | `100` |
 | `MAX_UPLOAD_SIZE_BYTES` | Maximum bill attachment size | `8388608` (8 MB) |
-| `CLOUDINARY_URL` | Optional: store attachments in Cloudinary instead of GridFS | unset |
+| `CLOUDINARY_URL` | Optional: use Cloudinary when `BILL_STORAGE=cloudinary` | unset |
 
-When `NODE_ENV=production` the server refuses to start unless `MONGODB_URI`,
-both JWT secrets and `FRONTEND_URL` are set, the secrets are at least 32 characters
-and are not the development defaults. Never commit `.env`.
-
-> A `MONGODB_URI` without a database name makes Mongoose use the `test` database.
+When `NODE_ENV=production` the server requires `SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY`, both JWT secrets and `FRONTEND_URL`. JWT secrets must be at
+least 32 characters and not the development defaults. Never commit `.env`.
 
 ---
 
@@ -88,6 +88,7 @@ and are not the development defaults. Never commit `.env`.
 ```bash
 npm install
 cp .env.example .env
+# Apply ../supabase/schema.sql in the Supabase SQL editor before the first run.
 npm run seed     # optional: demo data
 npm run dev      # http://localhost:5000
 ```
@@ -98,7 +99,7 @@ Verify the service is up:
 curl http://localhost:5000/api/health
 ```
 
-`/api/health` returns `200` with `database: "connected"` when MongoDB is reachable and
+`/api/health` returns `200` with `database: "connected"` when Supabase is reachable and
 `503` with `status: "degraded"` otherwise. It also reports `maintenance`.
 
 ### Seeded credentials
@@ -261,7 +262,7 @@ Serialized users include snake_case aliases (`full_name`, `monthly_budget`, `is_
   `{ "error": "Too many requests", "code": "RATE_LIMITED", "retryAfterSeconds": n }`. The
   full table, variables, lockout and daily-quota rules are in the root README under
   *Rate limits*.
-- Accounts lock for 15 minutes after 10 consecutive failed sign-ins (stored in MongoDB).
+- Accounts lock for 15 minutes after 10 consecutive failed sign-ins (stored in Supabase).
 - JSON bodies capped at 1 MB; uploads capped by `MAX_UPLOAD_SIZE_BYTES` and verified by
   file signature; all input validated with Zod; request bodies are sanitized against
   NoSQL operator injection.
@@ -277,19 +278,7 @@ Serialized users include snake_case aliases (`full_name`, `monthly_budget`, `is_
 npm test
 ```
 
-Uses Vitest, Supertest and `mongodb-memory-server`, so **no running MongoDB is
-required**. Coverage includes the auth flow, profile allowlist protection, cross-user
-isolation, admin authorization, suspension, maintenance mode, bill scanning and storage,
-duplicate detection, environment validation, error handling and AI input validation.
-
----
-
-## Migrating from Supabase
-
-```bash
-npm run migrate:supabase -- path/to/supabase_export.json
-```
-
-Expects a JSON export with `profiles`, `categories` and `expenses` arrays. Password hashes
-cannot be exported from Supabase, so every imported user is created with the temporary
-password `TemporaryPassword123!` and must reset it.
+The suite uses Vitest, Supertest and a Supabase-compatible test adapter; a hosted database is
+not needed. Coverage includes authentication, profile allowlists, cross-user isolation,
+admin authorization, suspension, maintenance mode, bills, environment validation, rate
+limits and AI input validation.

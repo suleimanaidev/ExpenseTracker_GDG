@@ -96,9 +96,6 @@ export const toGeminiTools = (tools = CHAT_TOOLS) => [
   },
 ];
 
-export const toClaudeTools = (tools = CHAT_TOOLS) =>
-  tools.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters }));
-
 export const toOpenAiTools = (tools = CHAT_TOOLS) =>
   tools.map(({ name, description, parameters }) => ({
     type: 'function',

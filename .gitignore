@@ -24,6 +24,12 @@ yarn-error.log*
 .env
 .env.local
 
+# Local logs
+*.log
+
+# Supabase CLI temp state (project refs and cached versions)
+supabase/.temp/
+
 # OS Files
 .DS_Store
 Thumbs.db

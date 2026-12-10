@@ -1,37 +1,26 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import mongoose from 'mongoose';
+import { Readable } from 'node:stream';
+import { getSupabase } from '../config/db.js';
 
 /**
- * Bill attachment storage.
+ * Bill attachment storage backed by Supabase Storage (private bucket).
  *
- * GridFS is the default: it keeps files inside the same MongoDB deployment, so
- * there is no second service to secure, back up, or leak from. A Cloudinary
- * provider is supported when `CLOUDINARY_URL` is set, and is loaded lazily via
- * dynamic import so the optional dependency is not required otherwise.
- *
- * Attachments are never published. `storageKey` is meaningless outside an
- * authenticated request, and the only way to read bytes is through
+ * Attachments are never published. `storageKey` is a private object path inside
+ * the `bill-attachments` bucket, and the only way to read bytes is through
  * `GET /api/bills/:id/file`, which resolves ownership first.
  */
 
-const BUCKET_NAME = 'billFiles';
+export const BILL_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'bill-attachments';
 
-let gridFsBucket = null;
-
-const getBucket = () => {
-  if (!gridFsBucket) {
-    // `mongoose.connection.db` is a raw Db instance, which is what GridFS wants.
-    gridFsBucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, {
-      bucketName: BUCKET_NAME,
-    });
-  }
-  return gridFsBucket;
+const getStorageBucket = () => {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Supabase client is not configured');
+  return supabase.storage.from(BILL_BUCKET);
 };
 
-/** Forgets the cached bucket, e.g. after tests swap the connection. */
 export const resetStorage = () => {
-  gridFsBucket = null;
+  // No-op: Supabase client is resolved dynamically via getSupabase()
 };
 
 const useCloudinary = () =>
@@ -66,13 +55,6 @@ export const sanitizeFilename = (name, fallback = 'bill') => {
 
 /**
  * Stores an attachment and returns the metadata to persist on the Bill.
- *
- * @param {object} params
- * @param {Buffer} params.buffer
- * @param {string} params.mimeType Verified MIME type (never client-declared).
- * @param {string} params.originalName
- * @param {string} params.userId Owner, used to namespace the stored filename.
- * @returns {Promise<{storageKey: string, mimeType: string, size: number, originalName: string}>}
  */
 export const storeBillFile = async ({ buffer, mimeType, originalName, userId }) => {
   const safeName = sanitizeFilename(originalName);
@@ -85,7 +67,6 @@ export const storeBillFile = async ({ buffer, mimeType, originalName, userId }) 
         {
           folder: `ledger-bills/${userId}`,
           resource_type: 'auto',
-          // private + authenticated delivery: no anonymous public URL
           type: 'authenticated',
           public_id: safeName,
           overwrite: false,
@@ -103,48 +84,25 @@ export const storeBillFile = async ({ buffer, mimeType, originalName, userId }) 
     };
   }
 
-  const filename = `${userId}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${safeName}`;
+  const objectPath = `${userId}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${safeName}`;
+  const bucket = getStorageBucket();
 
-  await new Promise((resolve, reject) => {
-    const stream = getBucket().openUploadStream(filename, {
-      metadata: { mimeType, userId: String(userId), originalName: safeName },
-      contentType: mimeType,
-    });
-
-    stream.on('error', reject);
-    stream.on('finish', () => resolve());
-
-    stream.end(buffer);
+  const { error } = await bucket.upload(objectPath, buffer, {
+    contentType: mimeType,
+    upsert: false,
   });
 
-  // openUploadStream exposes the created file id once finished.
-  const fileId = await findGridFsIdByFilename(filename);
-  if (!fileId) throw new Error('Failed to store bill attachment');
-
-  return { storageKey: fileId, mimeType, size, originalName: safeName };
-};
-
-/**
- * GridFS does not surface the new file id through `finish` in all driver
- * versions, so the newest chunk is read back. Small cost, avoids depending on
- * driver-specific internals.
- */
-const findGridFsIdByFilename = async (filename) => {
-  const collection = mongoose.connection.db.collection(`${BUCKET_NAME}.files`);
-  const cursor = collection.find({ filename }).sort({ uploadDate: -1 }).limit(1);
-  for await (const doc of cursor) {
-    return doc._id.toString();
+  if (error) {
+    throw new Error(`Failed to store bill attachment: ${error.message}`);
   }
-  return null;
+
+  return { storageKey: objectPath, mimeType, size, originalName: safeName };
 };
 
 /**
  * Opens a stored attachment for streaming.
- *
- * @returns {Promise<{ stream: NodeJS.ReadableStream, mimeType: string, size: number, filename: string }>}
- * @throws when the key does not exist.
  */
-export const openBillFile = async (storageKey) => {
+export const openBillFile = async (storageKey, fileMeta = {}) => {
   if (!storageKey) throw new Error('Attachment not found');
 
   if (String(storageKey).startsWith('cloudinary:')) {
@@ -157,7 +115,6 @@ export const openBillFile = async (storageKey) => {
         { resource_type: result.resource_type, type: 'authenticated' }
       )
     );
-    const { Readable } = await import('node:stream');
     return {
       stream: Readable.from(buffer),
       mimeType: result.format === 'jpg' ? 'image/jpeg' : `image/${result.format}`,
@@ -166,26 +123,25 @@ export const openBillFile = async (storageKey) => {
     };
   }
 
-  if (!mongoose.Types.ObjectId.isValid(storageKey)) {
+  const bucket = getStorageBucket();
+  const { data, error } = await bucket.download(storageKey);
+  if (error || !data) {
     throw new Error('Attachment not found');
   }
 
-  const bucket = getBucket();
-  const objectId = new mongoose.Types.ObjectId(storageKey);
+  const arrayBuffer = await data.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
 
-  const exists = await bucket.find({ _id: objectId }).limit(1).toArray();
-  if (!exists || exists.length === 0) throw new Error('Attachment not found');
-
-  const meta = exists[0];
-  const mimeType = meta.metadata?.mimeType || meta.contentType || 'application/octet-stream';
-  const originalName = meta.metadata?.originalName || 'bill';
-
-  return { stream: bucket.openDownloadStream(objectId), mimeType, size: meta.length, filename: originalName };
+  return {
+    stream: Readable.from(buffer),
+    mimeType: fileMeta.mimeType || data.type || 'application/octet-stream',
+    size: fileMeta.size || buffer.length,
+    filename: fileMeta.originalName || path.basename(storageKey) || 'bill',
+  };
 };
 
 /**
- * Removes a stored attachment. Missing files are not an error — the Bill row is
- * the source of truth and may have been cleaned up already.
+ * Removes a stored attachment. Missing files are not an error.
  */
 export const deleteBillFile = async (storageKey) => {
   if (!storageKey) return;
@@ -200,17 +156,9 @@ export const deleteBillFile = async (storageKey) => {
       return;
     }
 
-    if (!mongoose.Types.ObjectId.isValid(storageKey)) return;
-
-    const bucket = getBucket();
-    const objectId = new mongoose.Types.ObjectId(storageKey);
-
-    const exists = await bucket.find({ _id: objectId }).limit(1).toArray();
-    if (!exists || exists.length === 0) return;
-
-    await bucket.delete(objectId);
+    const bucket = getStorageBucket();
+    await bucket.remove([storageKey]);
   } catch (err) {
-    // A leftover object is preferable to a failed delete of the Bill itself.
     console.warn('Failed to delete bill attachment:', err.message);
   }
 };

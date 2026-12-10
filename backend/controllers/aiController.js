@@ -13,6 +13,7 @@ import { ensureCurrency, parseBillScanResult } from '../schemas/billSchema.js';
 import { estimateRunwayDate } from '../utils/financeCalculations.js';
 import { summarizeBills, resolveBillStatus, toMajor } from '../utils/billCalculations.js';
 import { buildSpendingAnswer } from '../utils/spendingAnswer.js';
+import { buildNoSpendInsight } from '../utils/monthlyInsight.js';
 
 // Context cappers: max 50 rows or last 90 days
 const MAX_CONTEXT_TRANSACTIONS = 50;
@@ -94,13 +95,10 @@ const buildFinancialContext = async (req, clientData) => {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
-  // The recent list and the monthly aggregate are also independent.
-  const [recentExpenses, monthRows] = await Promise.all([
+  // The recent list and the monthly rows are also independent.
+  const [recentExpenses, monthExpenses] = await Promise.all([
     Expense.find(expenseQuery).sort({ date: -1 }).limit(MAX_CONTEXT_TRANSACTIONS).lean(),
-    Expense.aggregate([
-      { $match: { user: userId, date: { $gte: monthStart, $lt: monthEnd } } },
-      { $group: { _id: '$category', total: { $sum: '$amountMinor' }, count: { $sum: 1 } } },
-    ]),
+    Expense.find({ user: userId, date: { $gte: monthStart, $lt: monthEnd } }).select('category amountMinor').lean(),
   ]);
 
   const transactions = recentExpenses.length > 0
@@ -112,9 +110,33 @@ const buildFinancialContext = async (req, clientData) => {
       }))
     : (storedExpenseCount === 0 ? (clientData?.entries || []).slice(0, MAX_CONTEXT_TRANSACTIONS) : []);
 
-  // Aggregated in the database rather than summed from the capped list, so the
-  // month total stays right once a user has more than MAX_CONTEXT_TRANSACTIONS
-  // rows.
+  const clientMonthExpenses =
+    storedExpenseCount === 0
+      ? (clientData?.entries || [])
+          .filter((entry) => isSameMonth(entry.date || entry.timestamp, now))
+          .map((entry) => ({
+            category: entry.category || 'Other',
+            amountMinor: Math.round((Number(entry.amount) || 0) * 100),
+          }))
+      : [];
+  const monthlyRows = storedExpenseCount === 0 ? clientMonthExpenses : monthExpenses;
+  const monthMap = new Map();
+  for (const exp of monthlyRows) {
+    const key = exp.category || 'Other';
+    const prev = monthMap.get(key) || { total: 0, count: 0 };
+    prev.total += Number(exp.amountMinor) || 0;
+    prev.count += 1;
+    monthMap.set(key, prev);
+  }
+  const monthRows = Array.from(monthMap.entries()).map(([cat, val]) => ({
+    _id: cat,
+    total: val.total,
+    count: val.count,
+  }));
+
+  // Monthly totals come from all stored rows, not the capped recent list. When a
+  // user has no stored expenses, use the same local-only client entries that back
+  // the demo fallback so the analysis can still describe their current month.
   //
   // This deliberately includes bill-linked expenses: a bill's Expense already
   // carries its amount, category and issue date, so it is the single source of
@@ -259,6 +281,26 @@ export const getInsight = async (req, res, next) => {
     const { clientData } = req.body || {};
     const ctx = await buildFinancialContext(req, clientData);
 
+    // Empty data cannot support a category ranking or a personalized savings tip.
+    // Answer this case deterministically instead of asking the model to guess.
+    if (Object.keys(ctx.categoryCounts).length === 0) {
+      const insight = buildNoSpendInsight(ctx);
+      await recordAiUsage({
+        user: req.user._id,
+        type: 'insight',
+        success: true,
+        latencyMs: Date.now() - startedAt,
+        model: 'deterministic-no-spending',
+      });
+
+      return res.json({
+        insight,
+        totalSpent: ctx.totalSpent,
+        remaining: ctx.remaining,
+        runwayDate: 'Not enough data yet',
+      });
+    }
+
     const systemInstruction = `${renderContext(ctx)}
 - Calculated Estimated Budget Runway: ${ctx.projectedRunway}
 
@@ -268,7 +310,7 @@ Cover, in this order:
 1. Total spent this month out of the monthly budget.
 2. The top spending category and how much went to it.
 3. Whether they are on track, the remaining amount, and the projected runway (${ctx.projectedRunway}).
-4. The final bullet is the recommendation: start it with **Recommendation:** and then give one specific money-saving tip tied to their actual spending.
+4. The final bullet is the recommendation: start it with **Recommendation:** and make it one practical next step supported by the recorded categories, transactions, or bills. Never assume groceries or any unrecorded habit, and never invent a savings amount. If the records do not show a useful pattern, say there is not enough data for a personalized tip.
 No heading, no intro sentence, no closing summary, no emoji.${ctx.overdueCount > 0 ? `
 Insert one extra bullet before the recommendation: ${ctx.overdueCount} overdue invoice(s) worth ${ctx.overdueTotal.toLocaleString()} ${ctx.currency} — the most urgent item on their ledger.` : ''}`;
 

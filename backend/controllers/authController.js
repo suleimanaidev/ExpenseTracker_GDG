@@ -269,7 +269,7 @@ export const forgotPassword = async (req, res, next) => {
     user.passwordResetExpiresAt = new Date(Date.now() + minutes * 60 * 1000);
     await user.save();
 
-    const appUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    const appUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
     const link = `${appUrl}/reset-password?token=${token}`;
 
     try {

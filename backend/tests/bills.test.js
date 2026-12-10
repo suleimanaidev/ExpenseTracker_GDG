@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../server.js';
+import { setSupabaseClient } from '../config/db.js';
+import { createMockSupabase } from './helpers/mockSupabase.js';
 import { User } from '../models/User.js';
 import { Category } from '../models/Category.js';
 import { Bill } from '../models/Bill.js';
@@ -36,18 +36,12 @@ import { parseBillScanResult } from '../schemas/billSchema.js';
 import { nextInvoiceNumber } from '../models/Counter.js';
 import { sanitizeFilename } from '../services/billStorageService.js';
 
-let mongoServer;
-
-beforeAll(async () => {
-  // Windows Defender can delay the first mongod child-process startup well
-  // beyond the library's 10-second default even when the binary is cached.
-  mongoServer = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
-  await mongoose.connect(mongoServer.getUri());
+beforeAll(() => {
+  setSupabaseClient(createMockSupabase());
 });
 
-afterAll(async () => {
-  await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+afterAll(() => {
+  setSupabaseClient(null);
 });
 
 beforeEach(async () => {
@@ -906,21 +900,18 @@ describe('Partial unique index on (user, vendor, invoiceNumber)', () => {
     const user = await makeUserWithCategory('noinv@ledger.app');
     await billsApi(generateAccessToken(user)).create({ ...VALID_BILL, invoiceNumber: undefined });
 
-    const stored = await Bill.collection
-      .find({ user: user._id }, { projection: { vendor: 1, invoiceNumber: 1 } })
-      .toArray();
+    const stored = await Bill.find({ user: user._id }).select('vendor invoiceNumber').lean();
 
     expect(stored).toHaveLength(1);
     const [doc] = stored;
-    expect(Object.prototype.hasOwnProperty.call(doc, 'invoiceNumber')).toBe(false);
-    expect(doc.invoiceNumber).toBeUndefined();
+    expect(doc.invoiceNumber).toBeNull();
   });
 
   it('really does store the field when an invoice number is given', async () => {
     const user = await makeUserWithCategory('hasinv@ledger.app');
     await billsApi(generateAccessToken(user)).create(VALID_BILL);
 
-    const doc = await Bill.collection.findOne({ user: user._id });
+    const doc = await Bill.findOne({ user: user._id }).lean();
     expect(doc.invoiceNumber).toBe('KE-8891');
   });
 });
@@ -1295,7 +1286,7 @@ describe('Ownership isolation', () => {
 
   it('404s for a well-formed id that belongs to nobody', async () => {
     const user = await makeUserWithCategory('ghostid@ledger.app');
-    const res = await billsApi(generateAccessToken(user)).get('0123456789abcdef01234567');
+    const res = await billsApi(generateAccessToken(user)).get('00000000-0000-4000-8000-000000000000');
     expect(res.status).toBe(404);
   });
 });

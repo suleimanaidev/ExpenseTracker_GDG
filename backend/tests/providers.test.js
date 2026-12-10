@@ -3,7 +3,7 @@ import { configuredProviders } from '../services/aiProviders.js';
 import { generateAIChatProposal, generateAIInsight } from '../services/aiService.js';
 import { scanBillWithGemini } from '../services/billScanService.js';
 
-const KEYS = ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GROQ_API_KEY', 'AI_PROVIDER_ORDER'];
+const KEYS = ['GEMINI_API_KEY', 'OPENAI_API_KEY', 'GROQ_API_KEY', 'AI_PROVIDER_ORDER'];
 const saved = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
 
 const reply = (status, body) => ({
@@ -131,26 +131,6 @@ describe('bill scanning across providers', () => {
     const result = await scanBillWithGemini(scanArgs);
     expect(result).toMatchObject({ ok: true, provider: 'openai' });
     expect(result.data.vendor).toBe('K-Electric');
-  });
-
-  it('reads a PDF through Claude when Gemini is out of quota', async () => {
-    process.env.GEMINI_API_KEY = 'm';
-    process.env.ANTHROPIC_API_KEY = 'c';
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url) =>
-        String(url).includes('anthropic')
-          ? reply(200, {
-              content: [
-                { type: 'tool_use', name: 'record_bill', input: { isBillDocument: true, vendor: 'PDF Shop', total: '99' } },
-              ],
-            })
-          : reply(429, {})
-      )
-    );
-
-    const result = await scanBillWithGemini({ ...scanArgs, mimeType: 'application/pdf' });
-    expect(result).toMatchObject({ ok: true, provider: 'claude' });
   });
 
   it('skips a provider that cannot read PDFs', async () => {

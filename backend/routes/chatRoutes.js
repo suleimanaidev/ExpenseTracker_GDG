@@ -14,7 +14,7 @@ import { validate } from '../middleware/validate.js';
 
 const router = Router();
 
-const idParams = z.object({ id: z.string().regex(/^[a-fA-F0-9]{24}$/, 'Invalid conversation id') });
+const idParams = z.object({ id: z.string().uuid('Invalid conversation id') });
 
 const messageList = z
   .array(

@@ -77,16 +77,14 @@ export const createConversation = async (req, res, next) => {
 
 export const appendMessages = async (req, res, next) => {
   try {
-    const updated = await Conversation.findOneAndUpdate(
-      { _id: req.params.id, user: req.user._id },
-      {
-        $push: { messages: { $each: toStored(req.body.messages), $slice: -MAX_MESSAGES } },
-        $set: { lastMessageAt: new Date() },
-      },
-      { new: true }
-    ).select('title lastMessageAt');
-    if (!updated) return res.status(404).json({ error: 'Conversation not found' });
-    return res.json({ conversation: summary(updated) });
+    const existing = await Conversation.findOne({ _id: req.params.id, user: req.user._id });
+    if (!existing) return res.status(404).json({ error: 'Conversation not found' });
+
+    existing.messages = [...(existing.messages || []), ...toStored(req.body.messages)].slice(-MAX_MESSAGES);
+    existing.lastMessageAt = new Date();
+    await existing.save();
+
+    return res.json({ conversation: summary(existing) });
   } catch (err) {
     next(err);
   }
@@ -98,7 +96,7 @@ export const renameConversation = async (req, res, next) => {
       { _id: req.params.id, user: req.user._id },
       { $set: { title: req.body.title } },
       { new: true }
-    ).select('title lastMessageAt');
+    );
     if (!updated) return res.status(404).json({ error: 'Conversation not found' });
     return res.json({ conversation: summary(updated) });
   } catch (err) {

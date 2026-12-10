@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
 import { Expense } from '../models/Expense.js';
+import { isValidId } from '../utils/supabaseModel.js';
 import { amountToMinor, calculateBudgetStatus } from '../utils/financeCalculations.js';
 
 // Helper: Calculate total spent for the current month and compare with user budget
@@ -8,22 +8,15 @@ export const checkUserBudget = async (userId, monthlyBudget) => {
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
 
-  const result = await Expense.aggregate([
-    {
-      $match: {
-        user: new mongoose.Types.ObjectId(userId),
-        date: { $gte: startOfMonth, $lte: endOfMonth },
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        totalMinor: { $sum: '$amountMinor' },
-      },
-    },
-  ]);
+  const expenses = await Expense.find({
+    user: userId,
+    date: { $gte: startOfMonth, $lte: endOfMonth },
+  })
+    .select('amountMinor')
+    .lean();
 
-  const totalSpent = result.length > 0 ? result[0].totalMinor / 100 : 0;
+  const totalMinor = expenses.reduce((sum, e) => sum + Number(e.amountMinor || 0), 0);
+  const totalSpent = totalMinor / 100;
   return calculateBudgetStatus(totalSpent, monthlyBudget);
 };
 
@@ -95,8 +88,8 @@ export const createExpense = async (req, res, next) => {
     const expenseDate = spent_at ? new Date(spent_at) : date ? new Date(date) : new Date();
 
     let validCatRef = null;
-    if (category_id && mongoose.Types.ObjectId.isValid(category_id)) {
-      validCatRef = new mongoose.Types.ObjectId(category_id);
+    if (category_id && isValidId(category_id)) {
+      validCatRef = String(category_id);
     }
 
     const expense = await Expense.create({
@@ -123,7 +116,7 @@ export const updateExpense = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(404).json({ error: 'Expense not found' });
     }
 
@@ -142,9 +135,7 @@ export const updateExpense = async (req, res, next) => {
       expense.category = category.trim();
     }
     if (category_id !== undefined) {
-      expense.categoryRef = mongoose.Types.ObjectId.isValid(category_id)
-        ? new mongoose.Types.ObjectId(category_id)
-        : null;
+      expense.categoryRef = isValidId(category_id) ? String(category_id) : null;
     }
     if (note !== undefined) {
       expense.note = (note || '').trim();
@@ -170,7 +161,7 @@ export const deleteExpense = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(404).json({ error: 'Expense not found' });
     }
 

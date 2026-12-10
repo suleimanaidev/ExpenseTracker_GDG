@@ -1,43 +1,25 @@
-import mongoose from 'mongoose';
+import { createSupabaseModel } from '../utils/supabaseModel.js';
+import { User } from './User.js';
 
-const auditLogSchema = new mongoose.Schema(
-  {
-    actor: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true,
-      index: true,
-    },
-    action: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 100,
-    },
-    targetType: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 50,
-    },
-    targetId: {
-      type: mongoose.Schema.Types.ObjectId,
-      default: null,
-    },
-    metadata: {
-      type: mongoose.Schema.Types.Mixed,
-      default: {},
-    },
-    ip: { type: String, default: null, maxlength: 100 },
-    userAgent: { type: String, default: null, maxlength: 500 },
+export const AuditLog = createSupabaseModel({
+  table: 'audit_logs',
+  fieldMap: {
+    actor: 'actor_id',
+    action: 'action',
+    targetType: 'target_type',
+    targetId: 'target_id',
+    metadata: 'metadata',
+    ip: 'ip',
+    userAgent: 'user_agent',
+    createdAt: 'created_at',
   },
-  {
-    timestamps: { createdAt: true, updatedAt: false },
-    strict: true,
-  }
-);
-
-auditLogSchema.index({ createdAt: -1 });
-auditLogSchema.index({ actor: 1, createdAt: -1 });
-
-export const AuditLog = mongoose.model('AuditLog', auditLogSchema);
+  defaults: {
+    targetId: null,
+    metadata: {},
+    ip: null,
+    userAgent: null,
+  },
+  populateConfig: {
+    actor: { model: () => User },
+  },
+});

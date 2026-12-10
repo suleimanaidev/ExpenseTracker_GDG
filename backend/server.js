@@ -6,7 +6,6 @@
 import 'dotenv/config';
 
 import express from 'express';
-import mongoose from 'mongoose';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -49,17 +48,16 @@ const parseTrustProxy = (value) => {
 };
 app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 const PORT = process.env.PORT || 5000;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
 const isTest = process.env.NODE_ENV === 'test';
 
 /**
  * CORS allowlist.
  *
- * Any localhost port is accepted so a second Vite instance (5174, 5173 after a
- * port clash) keeps working in development; deployed origins must be listed.
+ * Any localhost port is accepted in development; deployed origins must be listed.
  */
-const ALLOWED_ORIGINS = [FRONTEND_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'].filter(Boolean);
+const ALLOWED_ORIGINS = [FRONTEND_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'].filter(Boolean);
 
 app.use(
   helmet({
@@ -103,7 +101,7 @@ app.use('/api', globalLimiter);
 app.get('/', async (req, res) => {
   res.json({
     status: 'online',
-    server: 'Ledger API (Express + MongoDB)',
+    server: 'Ledger API (Express + Supabase)',
     database: { connected: isDBConnected() },
     endpoints: {
       auth: '/api/auth',
@@ -179,7 +177,6 @@ if (!isTest) {
         console.log(`${signal} received, shutting down`);
         server.close(async () => {
           await closeRedis();
-          await mongoose.connection.close().catch(() => {});
           process.exit(0);
         });
         // A stuck connection must not keep the process alive forever.
@@ -202,7 +199,7 @@ if (!isTest) {
       });
     })
     .catch((error) => {
-      console.error('Ledger API failed to connect to MongoDB:', error.message);
+      console.error('Ledger API failed to connect to Supabase:', error.message);
       process.exitCode = 1;
     });
 }
