@@ -53,6 +53,9 @@ export default function InsightsPage() {
   const blockedFor = useCountdown(chatBlockedUntil);
   const sendRef = useRef(null);
   const heardRef = useRef('');
+  const finalTranscriptRef = useRef('');
+  const stoppingRef = useRef(false);
+  const restartCountRef = useRef(0);
   const sentByVoiceRef = useRef(false);
   const fileInputRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -186,13 +189,15 @@ export default function InsightsPage() {
   }
 
   function stopListening() {
+    // Flag the explicit stop so the recognizer's onend can finalize and send
+    // what was heard. onend does setListening(false); we don't do it here.
+    stoppingRef.current = true;
     recognitionRef.current?.stop();
-    setListening(false);
   }
 
-  // Press the mic, speak, and the message is sent when you stop (or pause), the way
-  // a voice assistant works. A tap while listening stops early and still sends what
-  // was heard. The transcript streams into the box so you can see it as you speak.
+  // ChatGPT-style voice input: the mic stays open until the user presses Stop.
+  // Pauses and silences never auto-send; the full transcript is sent only on
+  // an explicit Stop. The transcript streams into the box as you speak.
   function startListening(langOverride) {
     if (!speechSupported) {
       setVoiceError('Voice input is not supported in this browser. Try Chrome or Edge.');
@@ -207,46 +212,75 @@ export default function InsightsPage() {
     setAttachmentError('');
     window.speechSynthesis?.cancel();
     heardRef.current = '';
+    finalTranscriptRef.current = '';
+    stoppingRef.current = false;
+    restartCountRef.current = 0;
 
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const recognition = new Recognition();
 
     recognition.lang = typeof langOverride === 'string' ? langOverride : voiceLang;
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = true;
 
     recognition.onresult = (event) => {
-      let text = '';
-      for (let i = 0; i < event.results.length; i += 1) {
-        text += event.results[i][0]?.transcript || '';
+      // Browsers end and restart continuous sessions periodically, so confirmed
+      // finals are accumulated in finalTranscriptRef rather than relying on
+      // event.results history.
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        if (event.results[i].isFinal) {
+          const final = (event.results[i][0]?.transcript || '').trim();
+          if (final) finalTranscriptRef.current += ` ${final}`;
+          restartCountRef.current = 0; // heard speech; reset the restart budget
+        }
       }
-      heardRef.current = text.trim();
+      const interim = (event.results[event.results.length - 1][0]?.transcript || '').trim();
+      heardRef.current = (finalTranscriptRef.current + (interim ? ` ${interim}` : '')).trim();
       setChatInput(heardRef.current.slice(0, 500));
     };
 
     recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition) return;
+      // 'no-speech' and 'aborted' are not fatal: onend fires right after and
+      // either restarts the session (auto-end) or finalizes it (explicit Stop).
+      if (event.error === 'no-speech' || event.error === 'aborted') return;
       heardRef.current = '';
       setListening(false);
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setVoiceError(
           'Microphone permission is blocked. Allow microphone access in your browser, then try again.'
         );
-      } else if (event.error === 'no-speech') {
-        setVoiceError('No speech detected. Tap the mic and speak again.');
-      } else if (event.error !== 'aborted') {
+      } else {
         setVoiceError('Voice input stopped unexpectedly. Please try again.');
       }
     };
 
     recognition.onend = () => {
       if (recognitionRef.current !== recognition) return;
-      setListening(false);
-      const heard = heardRef.current;
-      heardRef.current = '';
-      if (heard) {
-        sentByVoiceRef.current = true;
-        sendRef.current?.(null, heard);
+      if (stoppingRef.current) {
+        // Explicit Stop: finalize and send whatever was heard.
+        setListening(false);
+        const heard = heardRef.current;
+        heardRef.current = '';
+        finalTranscriptRef.current = '';
+        if (heard) {
+          sentByVoiceRef.current = true;
+          sendRef.current?.(null, heard);
+        }
+        return;
+      }
+      // The browser ended the session on its own (silence timeout, etc.).
+      // Keep recording until the user presses Stop; a cap prevents a tight
+      // end/restart loop that never hears speech from spinning forever.
+      if (restartCountRef.current >= 8) {
+        setListening(false);
+        return;
+      }
+      restartCountRef.current += 1;
+      try {
+        recognition.start();
+      } catch {
+        setListening(false);
       }
     };
 
@@ -542,8 +576,8 @@ export default function InsightsPage() {
             <div className="chat-listening" role="status">
               <span className="chat-listening-dot" aria-hidden="true" />
               <span>
-                Listening in {voiceLang === 'en-IN' ? 'English' : 'Urdu'}… speak now, it sends when
-                you stop.
+                Listening in {voiceLang === 'en-IN' ? 'English' : 'Urdu'}… keep talking, tap Stop
+                to send.
               </span>
               <button type="button" className="chat-listening-link" onClick={switchVoiceLang}>
                 {voiceLang === 'en-IN' ? 'Switch to اردو' : 'Switch to English'}
@@ -617,14 +651,14 @@ export default function InsightsPage() {
             <button
               type="button"
               className={`chat-tool-button chat-mic-button${listening ? ' is-listening' : ''}`}
-              onClick={() => startListening()}
+              onClick={() => (listening ? stopListening() : startListening())}
               disabled={!speechSupported}
-              aria-label={listening ? 'Stop voice input' : 'Use voice input'}
+              aria-label={listening ? 'Stop and send' : 'Use voice input'}
               title={
                 !speechSupported
                   ? 'Voice input is not supported in this browser'
                   : listening
-                    ? 'Stop listening'
+                    ? 'Stop and send'
                     : 'Use voice input'
               }
             >
