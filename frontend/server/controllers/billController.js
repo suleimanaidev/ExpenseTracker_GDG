@@ -119,13 +119,13 @@ export const buildBillPayload = async (userId, body, existing = null) => {
   if (body.invoiceNumber !== undefined) {
     const raw = body.invoiceNumber;
     if (raw === null || String(raw).trim() === '') {
-      // The path must be left genuinely *absent*, not set to null.
+      // An empty value must become SQL NULL, not an empty string.
       //
-      // A partial unique index only covers documents whose invoiceNumber is a
-      // string, so storing null here would let every unnumbered manual bill
-      // collide with every other one on (user, vendor, invoiceNumber). Setting
-      // the path to undefined makes Mongoose write a `$unset`, which clears an
-      // existing value and omits the field entirely on a new document.
+      // The unique index on (user, vendor, invoice_number) is partial — it
+      // only covers rows where invoice_number IS NOT NULL — so NULLs never
+      // collide with each other, and every unnumbered manual bill for a
+      // vendor can coexist. Storing '' instead would index every unnumbered
+      // bill and collide on (user, vendor, invoice_number).
       bill.invoiceNumber = null;
     } else {
       bill.invoiceNumber = String(raw).trim().slice(0, 120);
@@ -358,9 +358,7 @@ const findDuplicate = async ({
  * The attachment and the Expense go first, then the Bill — which references
  * both — so the cascade always has concrete ids to delete. If the Bill write
  * fails, both dependents are removed again. Doing it in this order means no
- * failure path can leave a Bill pointing at rows that no longer exist, which is
- * what makes it safe without relying on multi-document transactions (MongoDB
- * only offers those on a replica set).
+ * failure path can leave a Bill pointing at rows that no longer exist.
  */
 const deleteBillDependents = async ({ userId, expenseId, storageKey }) => {
   if (expenseId) {

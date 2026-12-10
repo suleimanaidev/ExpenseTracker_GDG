@@ -3,7 +3,7 @@
 Express REST API for the **Ledger** personal finance app.
 
 - **Runtime**: Node.js + Express 4 (ESM)
-- **Database**: Supabase Postgres through `@supabase/supabase-js` (legacy Mongoose adapter remains in the codebase)
+- **Database**: Supabase Postgres through `@supabase/supabase-js`
 - **Files**: Private Supabase Storage bucket for bill attachments
 - **Auth**: short-lived JWT access token (`Authorization: Bearer`) plus a rotating
   `httpOnly` refresh-token cookie
@@ -16,7 +16,7 @@ Express REST API for the **Ledger** personal finance app.
 ## Project structure
 
 ```
-backend/
+server/
 ├── config/
 │   ├── db.js                 Supabase client, health and ping helpers
 │   └── env.js                Production environment validation
@@ -58,7 +58,6 @@ cp .env.example .env      # PowerShell: Copy-Item .env.example .env
 
 | Variable                                             | Purpose                                                            | Default                               |
 | ---------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------- |
-| `PORT`                                               | Express port                                                       | `5000`                                |
 | `NODE_ENV`                                           | Runtime mode                                                       | `development`                         |
 | `SUPABASE_URL`                                       | Supabase project URL                                               | required                              |
 | `SUPABASE_SERVICE_ROLE_KEY`                          | Server-only Supabase service role key                              | required                              |
@@ -90,13 +89,13 @@ npm install
 cp .env.example .env
 # Apply ../supabase/schema.sql in the Supabase SQL editor before the first run.
 npm run seed     # optional: demo data
-npm run dev      # http://localhost:5000
+npm run dev      # http://localhost:3000 — the Next.js app serves the UI and /api together
 ```
 
 Verify the service is up:
 
 ```bash
-curl http://localhost:5000/api/health
+curl http://localhost:3000/api/health
 ```
 
 `/api/health` returns `200` with `database: "connected"` when Supabase is reachable and
@@ -264,8 +263,7 @@ Serialized users include snake_case aliases (`full_name`, `monthly_budget`, `is_
   _Rate limits_.
 - Accounts lock for 15 minutes after 10 consecutive failed sign-ins (stored in Supabase).
 - JSON bodies capped at 1 MB; uploads capped by `MAX_UPLOAD_SIZE_BYTES` and verified by
-  file signature; all input validated with Zod; request bodies are sanitized against
-  NoSQL operator injection.
+  file signature; all input validated with Zod.
 - `isAdmin` and `email` are excluded from every client-writable field.
 - Bill attachments are never public: bytes are only readable through an authenticated,
   owner-scoped route.

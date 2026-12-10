@@ -58,7 +58,7 @@ More detail: [frontend/server/README.md](frontend/server/README.md) (full API re
 
 **Other**
 - Light and dark themes
-- Offline demo mode: if the backend is unreachable the app falls back to localStorage
+- Offline demo mode: if the API is unreachable the app falls back to localStorage
 - Failed saves are never silent: the change is rolled back and an error toast explains it
 
 ---
@@ -149,11 +149,11 @@ Run from the repository root.
 
 ## Environment
 
-`backend/.env` (see `backend/.env.example`)
+One `.env` file for the whole app, since the Next.js app boots the API in the same
+process. Put it at `frontend/.env` (see `frontend/.env.example`):
 
 | Variable | Purpose |
 |---|---|
-| `PORT` | Express port (default `5000`) |
 | `NODE_ENV` | `development` or `production` |
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service role key; never expose it to the browser |
@@ -170,15 +170,9 @@ Run from the repository root.
 | `DEFAULT_AI_DAILY_LIMIT` | Daily AI requests per user for new accounts, counted across chat, analysis and scans (default `100`) |
 | `MAX_UPLOAD_SIZE_BYTES` | Maximum bill attachment size (default 4 MB; 4194304 — sized to fit the Vercel serverless request-body cap) |
 | `CLOUDINARY_URL` | Optional. Used for private bill storage when `BILL_STORAGE=cloudinary` |
-
-`frontend/.env` (see `frontend/.env.example`)
-
-| Variable | Purpose |
-|---|---|
-| `NEXT_PUBLIC_API_URL` | Backend base URL, e.g. `http://localhost:5000` |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL used for canonical metadata and sitemap generation |
 
-Both `.env` files are gitignored. Never commit secrets.
+`.env` is gitignored. Never commit secrets.
 
 ---
 
@@ -235,7 +229,7 @@ audited, and the admin role is re-read from the database on every request.
 
 ### Rate limits
 
-All limiters are built in `backend/middleware/rateLimiters.js`, and every limit can be
+All limiters are built in `frontend/server/middleware/rateLimiters.js`, and every limit can be
 changed with an environment variable.
 
 | Scope | Limit | Counted per | Variable |
@@ -290,17 +284,11 @@ midnight in Asia/Karachi. `GLOBAL_AI_DAILY_CAP` adds an optional platform-wide c
 
 ```bash
 docker run -d --name ledger-redis -p 6379:6379 redis:7
-# backend/.env
+# frontend/.env
 REDIS_URL=redis://localhost:6379
 ```
 
 Then open `GET /api/health` (or the admin System page) and check that `redis.ok` is `true`.
-
----|---|
-| Whole API | 120 requests per minute in production (1000 in development) |
-| Sign in / register | 30 per 15 minutes |
-| Admin API | 120 per minute (configurable) |
-| AI | see the AI section |
 
 ---
 
@@ -310,21 +298,24 @@ Then open `GET /api/health` (or the admin System page) and check that `redis.ok`
 .
 ├── frontend/
 │   ├── app/                Next.js App Router layouts, routes and metadata
+│   ├── pages/api/          Mounts the Express API under /api (the only Next.js page)
+│   ├── public/             Icons, manifest and og-image
+│   ├── server/
+│   │   ├── routes/         auth, profile, categories, expenses, bills, ai, admin
+│   │   ├── controllers/    request handlers
+│   │   ├── middleware/     auth, admin, validation, upload, AI limits, maintenance
+│   │   ├── models/         User, Expense, Category, Bill, AiUsage, AuditLog,
+│   │   │                   PlatformSettings, Counter
+│   │   ├── services/       AI, bill scanning, bill storage, audit, stats
+│   │   ├── schemas/ utils/ Zod schemas and pure helpers (money, files, AI input)
+│   │   ├── scripts/        seed, create-admin, Supabase migration
+│   │   └── tests/          Vitest + Supertest on a Supabase-compatible adapter
 │   └── src/
 │       ├── screens/        Landing, Login, Overview, Transactions, Insights,
 │       │                   Analytics, Settings and Admin
 │       ├── components/     Sidebar, charts, modals, bill form, InsightText
 │       └── lib/            AuthContext, DataContext, API client, toasts, dates
-├── backend/
-│   ├── routes/             auth, profile, categories, expenses, bills, ai, admin
-│   ├── controllers/        request handlers
-│   ├── middleware/         auth, admin, validation, upload, AI limits, maintenance
-│   ├── models/             User, Expense, Category, Bill, AiUsage, AuditLog,
-│   │                       PlatformSettings, Counter
-│   ├── services/           AI, bill scanning, bill storage, audit, stats
-│   ├── schemas/ utils/     Zod schemas and pure helpers (money, files, AI input)
-│   ├── scripts/            seed, create-admin, Supabase migration
-│   └── tests/              Vitest + Supertest + mongodb-memory-server
+├── supabase/schema.sql     Canonical Postgres schema (tables + RPCs)
 └── .github/workflows/ci.yml
 ```
 
@@ -333,17 +324,18 @@ Then open `GET /api/health` (or the admin System page) and check that `redis.ok`
 ## Testing and CI
 
 ```bash
-npm test               # backend
-npm run test:frontend  # frontend
+npm test               # both suites: frontend and API server tests
+npm run test:frontend  # frontend only
+npm run test:server    # API server only
 npm run check          # everything CI runs
 ```
 
-Backend tests use a Supabase-compatible test adapter and Supertest; no hosted database is
+API server tests use a Supabase-compatible test adapter and Supertest; no hosted database is
 needed to run the test suite. They cover authentication, profile allowlists, cross-user
 isolation, admin authorization, bills, rate limits and AI input validation.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull
-request: install, lint, format check, frontend tests, backend tests and the production
+request: install, lint, format check, frontend tests, API server tests and the production
 build.
 
 ---
@@ -361,5 +353,5 @@ build.
 
 ## More detail
 
-- [`backend/README.md`](backend/README.md): full API reference, data models, security notes
+- [`frontend/server/README.md`](frontend/server/README.md): full API reference, data models, security notes
 - [`frontend/src/lib/api.js`](frontend/src/lib/api.js): the centralized API client
