@@ -9,9 +9,9 @@ export default function BudgetProgress({ spent, budget, currency = 'PKR' }) {
   const isExceeded = remaining < 0;
   const isWarning = !isExceeded && rawPct >= 90;
 
-  let barColor = '#00A19B';
-  if (isExceeded) barColor = '#A73A2F';
-  else if (isWarning) barColor = '#C9A227';
+  let barColor = '#FFC93C';
+  if (isExceeded) barColor = '#2B2D33';
+  else if (isWarning) barColor = '#FFC93C';
 
   const fmt = (n) => {
     const symbols = { PKR: 'PKR ', USD: '$', EUR: '€', GBP: '£', INR: '₹' };
@@ -31,8 +31,8 @@ export default function BudgetProgress({ spent, budget, currency = 'PKR' }) {
         <div
           className="alert alert--error mb-4 flex items-center justify-between"
           style={{
-            borderLeft: '4px solid #A73A2F',
-            background: 'rgba(167, 58, 47, 0.08)',
+            borderLeft: '4px solid var(--red)',
+            background: 'var(--red-dim)',
             padding: '0.85rem 1rem',
             borderRadius: '0.5rem',
           }}
@@ -40,12 +40,12 @@ export default function BudgetProgress({ spent, budget, currency = 'PKR' }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
             <span style={{ fontSize: '1.25rem' }}>⚠️</span>
             <div>
-              <strong style={{ color: '#A73A2F', fontSize: '0.875rem' }}>
+              <strong style={{ color: 'var(--red)', fontSize: '0.875rem' }}>
                 Budget Exceeded Warning!
               </strong>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                 You have spent{' '}
-                <strong className="num" style={{ color: '#A73A2F' }}>
+                <strong className="num" style={{ color: 'var(--red)' }}>
                   {fmt(Math.abs(remaining))}
                 </strong>{' '}
                 over your monthly limit of {fmt(budget)}.
@@ -55,8 +55,8 @@ export default function BudgetProgress({ spent, budget, currency = 'PKR' }) {
           <span
             className="badge badge--error num font-bold"
             style={{
-              background: '#A73A2F',
-              color: '#FFF',
+              background: 'var(--red)',
+              color: 'var(--bg-card)',
               padding: '0.2rem 0.5rem',
               borderRadius: '0.25rem',
               fontSize: '0.75rem',
@@ -71,8 +71,8 @@ export default function BudgetProgress({ spent, budget, currency = 'PKR' }) {
         <div
           className="alert alert--warning mb-4 flex items-center justify-between"
           style={{
-            borderLeft: '4px solid #C9A227',
-            background: 'rgba(201, 162, 39, 0.08)',
+            borderLeft: '4px solid var(--yellow)',
+            background: 'var(--gold-dim)',
             padding: '0.85rem 1rem',
             borderRadius: '0.5rem',
           }}
@@ -80,7 +80,7 @@ export default function BudgetProgress({ spent, budget, currency = 'PKR' }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
             <span style={{ fontSize: '1.25rem' }}>⚡</span>
             <div>
-              <strong style={{ color: '#C9A227', fontSize: '0.875rem' }}>
+              <strong style={{ color: 'var(--text-primary)', fontSize: '0.875rem' }}>
                 Approaching Budget Limit
               </strong>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
@@ -130,7 +130,7 @@ export default function BudgetProgress({ spent, budget, currency = 'PKR' }) {
         }}
       >
         <span>Target Budget: {fmt(budget)}</span>
-        <span style={isExceeded ? { color: '#A73A2F', fontWeight: 600 } : undefined}>
+        <span style={isExceeded ? { color: 'var(--red)', fontWeight: 600 } : undefined}>
           {isExceeded ? 'Over limit by ' : 'Remaining: '}
           {fmt(Math.abs(remaining))}
         </span>

@@ -1,5 +1,8 @@
-import { useState } from 'react';
-import { useLocation, Navigate, Link } from 'react-router-dom';
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import Sidebar from './Sidebar';
 import { useAuth } from '../lib/AuthContext';
 import { useSeo } from '../seo/useSeo';
@@ -23,13 +26,22 @@ function readSidebarCollapsed() {
 }
 
 export default function AppShell({ children }) {
-  const location = useLocation();
+  const pathname = usePathname();
+  const router = useRouter();
   const { user, loading, configured, maintenance } = useAuth();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    setSidebarCollapsed(readSidebarCollapsed());
+  }, []);
+
+  useEffect(() => {
+    if (!loading && !user && configured && !maintenance) router.replace('/login');
+  }, [loading, user, configured, maintenance, router]);
 
   // Signed-in screens hold private data: a useful tab title, and never indexed.
   useSeo({
-    title: `${PAGE_TITLES[location.pathname] || 'Dashboard'} | Ledger`,
+    title: `${PAGE_TITLES[pathname] || 'Dashboard'} | Ledger`,
     noindex: true,
   });
 
@@ -75,7 +87,7 @@ export default function AppShell({ children }) {
             <button className="btn btn--green" onClick={() => window.location.reload()}>
               Retry
             </button>
-            <Link className="btn btn--ghost" to="/login">
+            <Link className="btn btn--ghost" href="/login">
               Administrator sign in
             </Link>
           </div>
@@ -86,7 +98,11 @@ export default function AppShell({ children }) {
 
   // Unauthenticated user guard when backend is configured
   if (!user && configured) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    return (
+      <div className="flex-center min-h-screen" role="status" aria-label="Redirecting to sign in">
+        <div className="loading-spinner" />
+      </div>
+    );
   }
 
   return (
@@ -96,7 +112,9 @@ export default function AppShell({ children }) {
         className={`main-content${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}
         id="main-content"
       >
-        {children}
+        <div className="page-transition" key={pathname}>
+          {children}
+        </div>
       </main>
     </div>
   );

@@ -1,4 +1,8 @@
-import { NavLink, Navigate, Outlet } from 'react-router-dom';
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { useAuth } from '../lib/AuthContext';
 import { useSeo } from '../seo/useSeo';
 
@@ -14,24 +18,27 @@ const items = [
   ['Settings', '/admin/settings'],
 ];
 
-export default function AdminLayout() {
+export default function AdminLayout({ children }) {
   const { user, loading } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
   useSeo({ title: 'Admin | Ledger', noindex: true });
 
-  if (loading) {
+  useEffect(() => {
+    if (!loading && !user) router.replace('/login');
+    else if (!loading && user && !(user.isAdmin || user.is_admin)) router.replace('/overview');
+  }, [loading, user, router]);
+
+  if (loading || !user || !(user.isAdmin || user.is_admin)) {
     return (
-      <div className="flex-center min-h-screen">
+      <div
+        className="flex-center min-h-screen"
+        role="status"
+        aria-label="Checking administrator access"
+      >
         <div className="loading-spinner" />
       </div>
     );
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (!(user.isAdmin || user.is_admin)) {
-    return <Navigate to="/overview" replace />;
   }
 
   return (
@@ -46,23 +53,25 @@ export default function AdminLayout() {
           </div>
         </div>
         <nav className="sidebar-nav" aria-label="Admin navigation">
-          {items.map(([label, href]) => (
-            <NavLink
-              key={href}
-              to={href}
-              end={href === '/admin'}
-              className={({ isActive }) => `sidebar-link ${isActive ? 'sidebar-link--active' : ''}`}
-            >
-              <span className="sidebar-link-label">{label}</span>
-            </NavLink>
-          ))}
+          {items.map(([label, href]) => {
+            const isActive = href === '/admin' ? pathname === href : pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`sidebar-link ${isActive ? 'sidebar-link--active' : ''}`}
+              >
+                <span className="sidebar-link-label">{label}</span>
+              </Link>
+            );
+          })}
         </nav>
-        <NavLink to="/overview" className="sidebar-link">
+        <Link href="/overview" className="sidebar-link">
           Back to Ledger
-        </NavLink>
+        </Link>
       </aside>
       <main className="main-content" id="main-content">
-        <Outlet />
+        {children}
       </main>
     </div>
   );

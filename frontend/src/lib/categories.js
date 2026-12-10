@@ -1,16 +1,23 @@
+export const CATEGORY_COLORS = ['#FFC93C', '#D9DADC', '#8A8D94'];
+
 export const DEFAULT_CATEGORIES = [
-  { name: 'Food', color: '#E4DDD3', icon: '🍕' },
-  { name: 'Drinks & Milk', color: '#4EA8DE', icon: '🥛' },
-  { name: 'Transport', color: '#00A19B', icon: '🚗' },
-  { name: 'Bills', color: '#B5493B', icon: '📄' },
-  { name: 'Shopping', color: '#6E7FB5', icon: '🛍️' },
-  { name: 'Health', color: '#9B6FA6', icon: '💊' },
-  { name: 'Other', color: '#7A8288', icon: '📦' },
+  { name: 'Food', color: CATEGORY_COLORS[0], icon: '🍕' },
+  { name: 'Drinks & Milk', color: CATEGORY_COLORS[1], icon: '🥛' },
+  { name: 'Transport', color: CATEGORY_COLORS[2], icon: '🚗' },
+  { name: 'Bills', color: CATEGORY_COLORS[0], icon: '📄' },
+  { name: 'Shopping', color: CATEGORY_COLORS[1], icon: '🛍️' },
+  { name: 'Health', color: CATEGORY_COLORS[2], icon: '💊' },
+  { name: 'Other', color: CATEGORY_COLORS[1], icon: '📦' },
 ];
 
 export function getCategoryColor(categories, name) {
-  const cat = categories.find((c) => c.name === name);
-  return cat ? cat.color : '#7A8288';
+  const category = categories.find((item) => item.name === name);
+  const storedColor = String(category?.color || '').toUpperCase();
+  if (CATEGORY_COLORS.includes(storedColor)) return storedColor;
+
+  const key = String(name || 'Other').toLowerCase();
+  const hash = [...key].reduce((value, character) => value + character.charCodeAt(0), 0);
+  return CATEGORY_COLORS[hash % CATEGORY_COLORS.length];
 }
 
 export function getCategoryIcon(name) {
@@ -201,12 +208,9 @@ export function getCategoryIcon(name) {
 
 export function formatCurrency(amount, currency = 'PKR') {
   const symbols = { PKR: 'PKR ', USD: '$', EUR: '€', GBP: '£', INR: '₹' };
-  const prefix = symbols[currency] || currency + ' ';
-  // Capped at two decimals: a daily allowance such as 3783.3333 used to print as
-  // "3,783.333", which is not an amount of money anyone can pay.
-  return prefix + Math.abs(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const prefix = symbols[currency] || `${currency} `;
+  const value = Number(amount) || 0;
+  return prefix + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
-export function uid() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-}
+export const uid = () => Math.random().toString(36).slice(2, 10);

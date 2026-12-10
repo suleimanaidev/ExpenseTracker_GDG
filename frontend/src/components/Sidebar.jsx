@@ -1,4 +1,5 @@
-import { useLocation, Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../lib/AuthContext';
 
 const NAV_ITEMS = [
@@ -104,9 +105,9 @@ const NAV_ITEMS = [
 ];
 
 export default function Sidebar({ collapsed = false, onCollapseChange }) {
-  const { pathname } = useLocation();
+  const pathname = usePathname();
   const { user, profile, signOut } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const handleToggleCollapse = () => {
     if (onCollapseChange) onCollapseChange(!collapsed);
@@ -114,7 +115,7 @@ export default function Sidebar({ collapsed = false, onCollapseChange }) {
 
   const handleLogout = async () => {
     await signOut();
-    navigate('/login');
+    router.push('/login');
   };
 
   // Administrators get an Admin item in the navigation, just after Settings, and in the
@@ -206,7 +207,7 @@ export default function Sidebar({ collapsed = false, onCollapseChange }) {
             return (
               <Link
                 key={item.href}
-                to={item.href}
+                href={item.href}
                 className={`sidebar-link ${isActive ? 'sidebar-link--active' : ''}${
                   item.href === '/admin' ? ' sidebar-link--admin' : ''
                 }`}
@@ -252,7 +253,7 @@ export default function Sidebar({ collapsed = false, onCollapseChange }) {
           return (
             <Link
               key={item.href}
-              to={item.href}
+              href={item.href}
               className={`mobile-nav-link ${isActive ? 'mobile-nav-link--active' : ''}`}
             >
               <span className="mobile-nav-icon">{item.icon}</span>

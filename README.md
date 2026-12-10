@@ -8,11 +8,11 @@ scale separately:
 
 | Directory | Stack | Default port |
 |---|---|---|
-| `frontend/` | React 19 · Vite 8 · React Router 7 | `5173` |
-| `backend/` | Express 4 · MongoDB (Mongoose 8) · Zod | `5000` |
+| `frontend/` | Next.js 16 · React 19 · App Router | `3000` |
+| `backend/` | Express 4 · Supabase/Postgres with legacy Mongo adapter | `5000` |
 
-More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
-[backend/README.md](backend/README.md) (full API reference)
+
+More detail: [backend/README.md](backend/README.md) (full API reference)
 
 ---
 
@@ -31,7 +31,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 - Duplicate protection (same vendor and invoice number, or same vendor, total and date)
 - Paid / unpaid status with a derived overdue state, due-soon summary
 - Each bill owns exactly one linked expense; attachments are stored privately in
-  GridFS and only served to their owner
+  a private Supabase Storage bucket and only served to their owner
 
 **Analytics**
 - Daily trend line, category donut, month-over-month bars, weekday heatmap
@@ -75,9 +75,22 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 
 ---
 
+## SEO, AEO and GEO
+
+The public site is one Next.js app with server-rendered metadata and structured data:
+
+- **SEO** — descriptive title/description, canonical URLs, Open Graph and Twitter cards, `robots.txt`, `sitemap.xml` with image entries, HTTPS/HSTS in production, and noindex on every signed-in, auth and admin route.
+- **AEO** — answer-first copy, visible FAQ and step-by-step bill scanning, plus JSON-LD for `Organization`, `WebSite`, `SoftwareApplication`, `WebPage`, `FAQPage`, `HowTo`, `BreadcrumbList` and `speakable` blocks.
+- **GEO** — `/llms.txt` and `/llms-full.txt` are generated from `frontend/src/seo/content.js`, named AI crawlers are explicitly allowed, and the entity facts are consistent across the page, metadata, JSON-LD and both AI files.
+- **Pakistan** — `en-PK`, PKR as the default currency, `areaServed: Pakistan`, and English, Roman Urdu and Urdu support are stated in the visible copy and the structured data.
+
+Set `NEXT_PUBLIC_SITE_URL` in production so canonical URLs, the sitemap and JSON-LD use the real origin. Every statement in `frontend/src/seo/content.js` is checked against what the app actually does; do not add prices, ratings or certifications the code cannot support.
+
+---
+
 ## Quick start
 
-You need Node.js 20 or newer and a MongoDB database (local install or Atlas).
+You need Node.js 20.9 or newer and a database configured for the backend.
 
 ```bash
 # 1. Install both apps
@@ -86,7 +99,8 @@ npm run install:all
 # 2. Backend
 cd backend
 cp .env.example .env       # PowerShell: Copy-Item .env.example .env
-# edit .env: MONGODB_URI, JWT secrets, GEMINI_API_KEY
+# Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, JWT secrets and an AI provider key.
+# Apply supabase/schema.sql to the Supabase project before starting the API.
 npm run seed               # optional demo users and sample expenses
 npm run dev
 
@@ -96,7 +110,7 @@ cp .env.example .env       # PowerShell: Copy-Item .env.example .env
 npm run dev
 ```
 
-Open <http://localhost:5173>. From the repo root you can also run
+Open <http://localhost:3000>. From the repo root you can also run
 `npm run dev:backend` and `npm run dev:frontend`.
 
 Seeded demo accounts (`npm run seed`; change or remove them outside local development):
@@ -111,9 +125,6 @@ To make an existing account an admin:
 ```bash
 cd backend && npm run create-admin -- you@example.com
 ```
-
-> If your `MONGODB_URI` has no database name, Mongoose uses the `test` database. Add one
-> before the `?`, e.g. `.../ledger?appName=Cluster0`.
 
 ### Troubleshooting: port 5000 already in use
 
@@ -133,8 +144,8 @@ Stop-Process -Id <PID>
 npm run dev:backend
 ```
 
-To use another port, set `PORT` in `backend/.env` and point `VITE_API_URL` in
-`frontend/.env` at the same port.
+To use another API port, set `PORT` in `backend/.env` and point `NEXT_PUBLIC_API_URL` in
+`frontend/.env` at the same backend address.
 
 ---
 
@@ -145,18 +156,17 @@ Run from the repository root.
 | Command | Description |
 |---|---|
 | `npm run install:all` | Install frontend and backend dependencies |
-| `npm run dev:frontend` | Start the Vite dev server |
+| `npm run dev:frontend` | Start the Next.js dev server |
 | `npm run dev:backend` | Start the Express API |
 | `npm run seed` | Seed demo data |
 | `npm test` | Backend tests |
 | `npm run test:frontend` | Frontend tests |
 | `npm run lint` | ESLint (frontend, zero warnings allowed) |
 | `npm run format:check` | Prettier check (frontend) |
-| `npm run build` | Production build of the frontend |
+| `npm run build` | Production build of the Next.js frontend |
 | `npm run check` | Lint, format check, both test suites and the build |
 
-Backend extras (run inside `backend/`): `npm run create-admin -- <email>` and
-`npm run migrate:supabase -- <export.json>` (one-off legacy import).
+Backend extra (run inside `backend/`): `npm run create-admin -- <email>`.
 
 ---
 
@@ -168,12 +178,13 @@ Backend extras (run inside `backend/`): `npm run create-admin -- <email>` and
 |---|---|
 | `PORT` | Express port (default `5000`) |
 | `NODE_ENV` | `development` or `production` |
-| `MONGODB_URI` | Mongoose connection string |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service role key; never expose it to the browser |
+| `SUPABASE_STORAGE_BUCKET` | Private bill attachment bucket (default `bill-attachments`) |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | Token signing secrets. Production refuses to start with the development defaults or secrets shorter than 32 characters |
-| `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY` | AI providers. Set at least one; the app runs with any single key. With several, they are tried in order and a failure moves to the next |
-| `AI_PROVIDER_ORDER` | Comma-separated provider order, e.g. `groq,gemini` (default `gemini,claude,openai,groq`) |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY` | AI providers. Set at least one; when several are available, the server tries them in order and falls back on provider failures |
+| `AI_PROVIDER_ORDER` | Comma-separated provider order, e.g. `groq,gemini` (default `gemini,openai,groq`) |
 | `GLOBAL_AI_DAILY_CAP` | Optional. Maximum AI requests per day across all users |
-| `CLAUDE_BACKUP_DAILY_CAP` | Optional. Maximum Claude calls per day (Claude is the paid backup). When spent, the other providers are still used |
 | `REDIS_URL` | Optional locally, recommended in production. Shared rate-limit counters and the admin cache (`rediss://` for TLS). Without it, limits use per-process memory |
 | `RATE_LIMIT_PREFIX` | Redis key prefix for rate limits (default `ledger:rl:`) |
 | `TRUST_PROXY` | Proxy hops trusted for `req.ip` (default `1` in production, off in development) |
@@ -181,13 +192,14 @@ Backend extras (run inside `backend/`): `npm run create-admin -- <email>` and
 | `ADMIN_RATE_LIMIT_PER_MINUTE` | Admin API requests per minute (default `120`) |
 | `DEFAULT_AI_DAILY_LIMIT` | Daily AI requests per user for new accounts, counted across chat, analysis and scans (default `100`) |
 | `MAX_UPLOAD_SIZE_BYTES` | Maximum bill attachment size (default 8 MB) |
-| `CLOUDINARY_URL` | Optional. Store bill attachments in Cloudinary instead of GridFS |
+| `CLOUDINARY_URL` | Optional. Used for private bill storage when `BILL_STORAGE=cloudinary` |
 
 `frontend/.env` (see `frontend/.env.example`)
 
 | Variable | Purpose |
 |---|---|
-| `VITE_API_URL` | Backend base URL, e.g. `http://localhost:5000` |
+| `NEXT_PUBLIC_API_URL` | Backend base URL, e.g. `http://localhost:5000` |
+| `NEXT_PUBLIC_SITE_URL` | Public site URL used for canonical metadata and sitemap generation |
 
 Both `.env` files are gitignored. Never commit secrets.
 
@@ -214,10 +226,10 @@ Both `.env` files are gitignored. Never commit secrets.
 ## Architecture
 
 ```
-Browser (React SPA)
+Browser (Next.js App Router)
    │  fetch + Authorization: Bearer <accessToken>
    ▼
-Express API ──► Mongoose ──► MongoDB (documents + GridFS bill files)
+Express API ──► Supabase/Postgres + private Supabase Storage
    │
    └──► Google Gemini (chat, analysis, bill scanning)
 ```
@@ -287,16 +299,15 @@ tells Express how many hops to trust. Set it to the real number: trusting too ma
 client forge `X-Forwarded-For` and dodge its own limit.
 
 **Account lockout.** After 10 consecutive failed sign-ins an account is locked for 15
-minutes (`MAX_FAILED_LOGINS`, `LOGIN_LOCK_MINUTES`). This is stored in MongoDB, so it
+minutes (`MAX_FAILED_LOGINS`, `LOGIN_LOCK_MINUTES`). This is stored in the database, so it
 survives restarts. A locked account answers with the same `429` as the limiter, and an
 unknown email and a wrong password return identical responses and take similar time.
 Admins can unlock a user from the Users page.
 
 **Daily AI quota.** One combined counter per user per day covers chat, analysis, bill scans
-and chat attachments. It lives in MongoDB (not Redis) and is checked and incremented in a
-single atomic update, so concurrent requests cannot exceed the limit. A day runs from
-midnight to midnight in Asia/Karachi. `GLOBAL_AI_DAILY_CAP` and `CLAUDE_BACKUP_DAILY_CAP`
-add optional platform-wide caps. The admin System page shows today's usage.
+and chat attachments. It is persisted in the database (not Redis) and checked and incremented
+atomically so concurrent requests cannot exceed the limit. A day runs from midnight to
+midnight in Asia/Karachi. `GLOBAL_AI_DAILY_CAP` adds an optional platform-wide cap. The admin System page shows today's usage.
 
 **Running Redis locally.**
 
@@ -321,11 +332,12 @@ Then open `GET /api/health` (or the admin System page) and check that `redis.ok`
 ```
 .
 ├── frontend/
+│   ├── app/                Next.js App Router layouts, routes and metadata
 │   └── src/
-│       ├── pages/          Landing, Login, Overview, Transactions,
-│       │                   Insights (Ledger AI), Analytics, Settings, Admin
+│       ├── screens/        Landing, Login, Overview, Transactions, Insights,
+│       │                   Analytics, Settings and Admin
 │       ├── components/     Sidebar, charts, modals, bill form, InsightText
-│       └── lib/            AuthContext, DataContext, api client, toasts, dates
+│       └── lib/            AuthContext, DataContext, API client, toasts, dates
 ├── backend/
 │   ├── routes/             auth, profile, categories, expenses, bills, ai, admin
 │   ├── controllers/        request handlers
@@ -336,7 +348,6 @@ Then open `GET /api/health` (or the admin System page) and check that `redis.ok`
 │   ├── schemas/ utils/     Zod schemas and pure helpers (money, files, AI input)
 │   ├── scripts/            seed, create-admin, Supabase migration
 │   └── tests/              Vitest + Supertest + mongodb-memory-server
-├── docs/ARCHITECTURE.md
 └── .github/workflows/ci.yml
 ```
 
@@ -350,10 +361,9 @@ npm run test:frontend  # frontend
 npm run check          # everything CI runs
 ```
 
-Backend tests use `mongodb-memory-server`, so no MongoDB install is needed. They cover
-the auth flow, profile allowlist protection, cross-user isolation, admin authorization,
-suspension and maintenance mode, bill scanning, duplicate detection and AI input
-validation.
+Backend tests use a Supabase-compatible test adapter and Supertest; no hosted database is
+needed to run the test suite. They cover authentication, profile allowlists, cross-user
+isolation, admin authorization, bills, rate limits and AI input validation.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull
 request: install, lint, format check, frontend tests, backend tests and the production
@@ -375,5 +385,4 @@ build.
 ## More detail
 
 - [`backend/README.md`](backend/README.md): full API reference, data models, security notes
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how the repository is organised
 - [`frontend/src/lib/api.js`](frontend/src/lib/api.js): the centralized API client

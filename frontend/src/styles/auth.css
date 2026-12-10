@@ -5,7 +5,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   min-height: 100vh;
-  background: var(--bg-primary, var(--bg));
+  background: var(--bg-deep);
 }
 
 /* ─── Brand panel ─── */
@@ -14,11 +14,9 @@
   display: flex;
   overflow: hidden;
   padding: clamp(32px, 5vw, 64px);
-  color: #fff;
-  background:
-    radial-gradient(520px 320px at 90% 0%, rgba(255, 255, 255, 0.16), transparent 70%),
-    radial-gradient(480px 360px at 0% 100%, rgba(0, 0, 0, 0.22), transparent 70%),
-    linear-gradient(145deg, #00a19b, #006f6b);
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-inline-end: 1px solid var(--border);
 }
 
 .auth-aside-inner {
@@ -37,9 +35,9 @@
   align-items: center;
   gap: 12px;
   width: fit-content;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
   text-decoration: none;
 }
 
@@ -50,9 +48,10 @@
   height: 38px;
   font-family: var(--font-display, serif);
   font-size: 1.15rem;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--yellow);
+  border-radius: 8px;
+  background: var(--yellow);
+  color: var(--on-yellow);
 }
 
 .auth-pitch h2 {
@@ -60,7 +59,9 @@
   font-size: clamp(2rem, 3.4vw, 2.9rem);
   line-height: 1.08;
   letter-spacing: -0.02em;
-  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 500;
+  color: var(--text-primary);
 }
 
 .auth-pitch p {
@@ -68,7 +69,7 @@
   margin: 16px 0 0;
   font-size: 1.02rem;
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--text-secondary);
 }
 
 .auth-points {
@@ -93,15 +94,15 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: var(--yellow);
 }
 
 .auth-tick svg {
   width: 13px;
   height: 13px;
   fill: none;
-  stroke: #fff;
+  stroke: var(--on-yellow);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -112,8 +113,8 @@
   padding-top: 20px;
   font-size: 0.82rem;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.7);
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
 }
 
 /* ─── Form side ─── */

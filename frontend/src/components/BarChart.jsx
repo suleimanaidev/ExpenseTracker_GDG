@@ -48,13 +48,20 @@ export default function BarChart({ data, categories, currency = 'PKR', height = 
 
     ctx.clearRect(0, 0, width, height);
 
+    const styles = getComputedStyle(document.documentElement);
+    const read = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+    const gridColor = read('--border', '#4b4e56');
+    const tickColor = read('--text-muted', '#a0a3aa');
+    const barColor = read('--text-secondary', '#bfc1c6');
+    const accent = '#FFC93C';
+
     // Grid
     const gridLines = 4;
-    ctx.strokeStyle = '#C5BEB0';
+    ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.font = '10px Inter, sans-serif';
-    ctx.fillStyle = '#747982';
+    ctx.fillStyle = tickColor;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
 
@@ -89,7 +96,7 @@ export default function BarChart({ data, categories, currency = 'PKR', height = 
 
       // Determine bar color based on comparison
       const isLatest = i === data.length - 1;
-      const color = isLatest ? '#C9A227' : '#3A4049';
+      const color = isLatest ? accent : barColor;
 
       // Rounded top
       const radius = Math.min(4, barW / 2);
@@ -105,14 +112,14 @@ export default function BarChart({ data, categories, currency = 'PKR', height = 
       ctx.fill();
 
       // Label
-      ctx.fillStyle = '#8A9099';
+      ctx.fillStyle = tickColor;
       ctx.font = '11px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(d.label, cx, padT + chartH + 8);
 
       // Value on top
-      ctx.fillStyle = isLatest ? '#C9A227' : '#6B7178';
+      ctx.fillStyle = isLatest ? accent : tickColor;
       ctx.textBaseline = 'bottom';
       ctx.font = '10px Inter, sans-serif';
       const symbols = { PKR: 'PKR ', USD: '$', EUR: '€', GBP: '£', INR: '₹' };

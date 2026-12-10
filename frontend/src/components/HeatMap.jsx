@@ -17,9 +17,9 @@ export default function HeatMap({ data }) {
           if (alpha > 0.45) isLightBg = false;
         }
 
-        const textColor = isLightBg ? 'var(--text-primary)' : '#FFFFFF';
-        const dayColor = isLightBg ? 'var(--text-muted)' : '#EBE6DE';
-        const countColor = isLightBg ? 'var(--text-dim)' : '#EBE6DE';
+        const textColor = isLightBg ? 'var(--text-primary)' : '#D9DADC';
+        const dayColor = isLightBg ? 'var(--text-muted)' : '#D9DADC';
+        const countColor = isLightBg ? 'var(--text-dim)' : '#D9DADC';
 
         return (
           <div

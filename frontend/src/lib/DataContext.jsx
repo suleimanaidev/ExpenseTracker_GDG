@@ -1,3 +1,5 @@
+'use client';
+
 import {
   createContext,
   useContext,
@@ -7,7 +9,7 @@ import {
   useMemo,
   useRef,
 } from 'react';
-import { DEFAULT_CATEGORIES, uid, getCategoryIcon } from './categories';
+import { DEFAULT_CATEGORIES, uid, getCategoryColor, getCategoryIcon } from './categories';
 import { todayLocal } from './dates';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
@@ -152,7 +154,7 @@ export function DataProvider({ children }) {
               dbCategories.map((c) => ({
                 id: c.id,
                 name: c.name,
-                color: c.color || '#00A19B',
+                color: getCategoryColor(dbCategories, c.name),
                 icon: c.emoji || c.icon || getCategoryIcon(c.name),
               }))
             );
@@ -530,7 +532,12 @@ export function DataProvider({ children }) {
       map[e.category] = (map[e.category] || 0) + e.amount;
     });
     return categories
-      .map((c) => ({ name: c.name, value: map[c.name] || 0, color: c.color, icon: c.icon }))
+      .map((c) => ({
+        name: c.name,
+        value: map[c.name] || 0,
+        color: getCategoryColor(categories, c.name),
+        icon: c.icon,
+      }))
       .filter((c) => c.value > 0)
       .sort((a, b) => b.value - a.value);
   }, [monthEntries, categories]);

@@ -50,13 +50,19 @@ export default function LineChart({ data, currency: _currency = 'PKR', height = 
 
     ctx.clearRect(0, 0, width, height);
 
+    const styles = getComputedStyle(document.documentElement);
+    const read = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+    const gridColor = read('--border', '#4b4e56');
+    const tickColor = read('--text-muted', '#a0a3aa');
+    const accent = '#FFC93C';
+
     // Grid lines
     const gridLines = 4;
-    ctx.strokeStyle = '#C5BEB0';
+    ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.font = '10px Inter, sans-serif';
-    ctx.fillStyle = '#747982';
+    ctx.fillStyle = tickColor;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
 
@@ -100,8 +106,8 @@ export default function LineChart({ data, currency: _currency = 'PKR', height = 
     if (points.length > 1) {
       // Fill gradient
       const gradient = ctx.createLinearGradient(0, padT, 0, padT + chartH);
-      gradient.addColorStop(0, 'rgba(201, 162, 39, 0.2)');
-      gradient.addColorStop(1, 'rgba(201, 162, 39, 0)');
+      gradient.addColorStop(0, 'rgba(255, 201, 60, 0.22)');
+      gradient.addColorStop(1, 'rgba(255, 201, 60, 0)');
 
       ctx.beginPath();
       ctx.moveTo(points[0].x, padT + chartH);
@@ -120,7 +126,7 @@ export default function LineChart({ data, currency: _currency = 'PKR', height = 
         const cpx = (prev.x + curr.x) / 2;
         ctx.bezierCurveTo(cpx, prev.y, cpx, curr.y, curr.x, curr.y);
       }
-      ctx.strokeStyle = '#C9A227';
+      ctx.strokeStyle = accent;
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -129,9 +135,9 @@ export default function LineChart({ data, currency: _currency = 'PKR', height = 
         if (values[i] > 0) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-          ctx.fillStyle = '#C9A227';
+          ctx.fillStyle = accent;
           ctx.fill();
-          ctx.strokeStyle = '#12161A';
+          ctx.strokeStyle = read('--bg-card', '#2b2d33');
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }

@@ -1,13 +1,30 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 export default function ThemeToggleMouse() {
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('theme') || 'light';
-  });
+  const [theme, setTheme] = useState('dark');
+  const skipFirstThemeEffect = useRef(true);
 
   useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+      setTheme(savedTheme);
+    } catch {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (skipFirstThemeEffect.current) {
+      skipFirstThemeEffect.current = false;
+      return;
+    }
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('theme', theme);
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      // Theme still changes for this session if storage is unavailable.
+    }
   }, [theme]);
 
   const toggleTheme = () => {

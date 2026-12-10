@@ -10,13 +10,12 @@ const isLocal =
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
 export const API_URL =
-  typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL
-    ? import.meta.env.VITE_API_URL
-    : isLocal
-      ? `${window.location.protocol}//${window.location.hostname}:5000`
-      : typeof window !== 'undefined'
-        ? window.location.origin
-        : 'http://localhost:5000';
+  process.env.NEXT_PUBLIC_API_URL ||
+  (isLocal
+    ? `${window.location.protocol}//${window.location.hostname}:5000`
+    : typeof window !== 'undefined'
+      ? window.location.origin
+      : 'http://localhost:5000');
 
 let inMemoryToken = null;
 

@@ -1,5 +1,7 @@
-import '@testing-library/jest-dom/vitest';
-import { afterEach } from 'vitest';
+import * as matchers from '@testing-library/jest-dom/matchers';
+import { afterEach, expect } from 'vitest';
+
+expect.extend(matchers);
 import { cleanup } from '@testing-library/react';
 
 // jsdom has no matchMedia. Reporting "reduce motion" keeps animated figures (the

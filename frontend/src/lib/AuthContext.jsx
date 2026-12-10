@@ -1,3 +1,5 @@
+'use client';
+
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from './api';
 
@@ -95,12 +97,14 @@ export function AuthProvider({ children }) {
       fullName,
     });
 
-    if (data?.accessToken) {
-      api.setToken(data.accessToken);
-      setUser(data.user);
-      setProfile(data.user);
-      setSession({ access_token: data.accessToken, user: data.user });
-    }
+    // Registration creates the account, but signing in is an explicit next step.
+    // The API also sets a refresh cookie during registration, so clear it before
+    // leaving the registration flow to prevent refresh-on-reload auto login.
+    api.clearToken();
+    await api.post('/api/auth/logout');
+    setUser(null);
+    setProfile(null);
+    setSession(null);
     return data;
   };
 
