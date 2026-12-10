@@ -163,8 +163,8 @@ export default function InsightsPage() {
     if (!file) return;
 
     const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-    if (!allowed.includes(file.type) || file.size > 8 * 1024 * 1024) {
-      setAttachmentError('Attach a JPG, PNG, WEBP, or PDF up to 8 MB.');
+    if (!allowed.includes(file.type) || file.size > 4 * 1024 * 1024) {
+      setAttachmentError('Attach a JPG, PNG, WEBP, or PDF up to 4 MB.');
       return;
     }
     const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
@@ -678,7 +678,7 @@ export default function InsightsPage() {
 
           <p className="chat-composer-hint">
             Enter to send · tap the mic and speak to ask, add an expense or add a bill · JPG, PNG,
-            WEBP or PDF up to 8 MB
+            WEBP or PDF up to 4 MB
           </p>
         </form>
 

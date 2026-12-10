@@ -130,7 +130,7 @@ Nothing is saved until the review screen is confirmed, and duplicate protection 
 
 ## Bills, budgets and analytics
 
-- Bills can be created manually or by scanning a JPG, PNG, WEBP or PDF up to 8 MB.
+- Bills can be created manually or by scanning a JPG, PNG, WEBP or PDF up to 4 MB.
 - A scan is a draft: vendor, dates, currency, line items, tax and total are extracted for review.
 - Each saved bill owns exactly one linked expense.
 - Monthly budgets show progress, an over-budget warning and a safe-to-spend figure for the days left.

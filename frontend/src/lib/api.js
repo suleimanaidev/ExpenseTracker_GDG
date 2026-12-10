@@ -5,17 +5,11 @@
 
 import { rateLimitMessage } from './rateLimit';
 
-const isLocal =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
+// The API is served by this same Next.js app under `/api` (mounted in
+// `pages/api/[[...path]].js`), so every request goes to the current origin.
+// Set NEXT_PUBLIC_API_URL only if the API is ever deployed to a different host.
 export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (isLocal
-    ? `${window.location.protocol}//${window.location.hostname}:5000`
-    : typeof window !== 'undefined'
-      ? window.location.origin
-      : 'http://localhost:5000');
+  process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '');
 
 let inMemoryToken = null;
 

@@ -171,7 +171,7 @@ CREATE TABLE IF NOT EXISTS public.platform_settings (
   allow_new_signups BOOLEAN NOT NULL DEFAULT TRUE,
   maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
   default_ai_daily_limit INTEGER NOT NULL DEFAULT 10 CHECK (default_ai_daily_limit >= 0 AND default_ai_daily_limit <= 10000),
-  max_upload_size_bytes INTEGER NOT NULL DEFAULT 8388608 CHECK (max_upload_size_bytes >= 1 AND max_upload_size_bytes <= 52428800),
+  max_upload_size_bytes INTEGER NOT NULL DEFAULT 4194304 CHECK (max_upload_size_bytes >= 1 AND max_upload_size_bytes <= 52428800),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -248,7 +248,7 @@ VALUES (
   'bill-attachments',
   'bill-attachments',
   FALSE,
-  8388608,
+  4194304,
   ARRAY['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 )
 ON CONFLICT (id) DO NOTHING;

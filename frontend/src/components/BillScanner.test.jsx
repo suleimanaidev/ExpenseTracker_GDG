@@ -55,7 +55,7 @@ describe('BillScanner', () => {
     Object.defineProperty(big, 'size', { value: 9 * 1024 * 1024 });
     await chooseFile(user, big);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/limit is 8 MB/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/limit is 4 MB/i);
     expect(screen.queryByText('huge.pdf')).not.toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });

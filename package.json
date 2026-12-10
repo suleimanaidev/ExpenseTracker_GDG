@@ -2,17 +2,18 @@
   "name": "expense-tracker-gdg",
   "version": "1.0.0",
   "private": true,
-  "description": "Ledger — Next.js frontend and Express API personal finance dashboard",
+  "description": "Ledger — a single Next.js app: App Router frontend plus the Express API mounted under /api",
   "scripts": {
-    "install:all": "cd frontend && npm install && cd ../backend && npm install",
-    "dev:frontend": "cd frontend && npm run dev",
-    "dev:backend": "cd backend && npm run dev",
-    "seed": "cd backend && npm run seed",
-    "test": "cd backend && npm test",
+    "install:all": "cd frontend && npm install",
+    "dev": "cd frontend && npm run dev",
+    "seed": "cd frontend && npm run seed",
+    "create-admin": "cd frontend && npm run create-admin",
+    "test": "cd frontend && npm run test:all",
     "test:frontend": "cd frontend && npm test",
+    "test:server": "cd frontend && npm run test:server",
     "lint": "cd frontend && npm run lint",
     "format:check": "cd frontend && npm run format:check",
     "build": "cd frontend && npm run build",
-    "check": "npm run lint && npm run format:check && npm run test:frontend && npm test && npm run build"
+    "check": "npm run lint && npm run format:check && npm test && npm run build"
   }
 }

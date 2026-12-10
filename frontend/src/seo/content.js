@@ -80,7 +80,7 @@ export const AT_A_GLANCE = [
   },
   {
     label: 'Bill files',
-    value: 'JPG, PNG, WEBP or PDF, up to 8 MB per bill.',
+    value: 'JPG, PNG, WEBP or PDF, up to 4 MB per bill.',
   },
   {
     label: 'Currencies',
@@ -137,7 +137,7 @@ export const FAQ = [
     id: 'pakistani-bills',
     question: 'Does Ledger support Pakistani bills and PKR amounts?',
     answer:
-      'Yes. Amounts are recorded in PKR by default, and scanning understands "Rs" amounts and the day-first dates common on Pakistani bills. Upload a JPG, PNG, WEBP or PDF up to 8 MB, review the extracted vendor, date, line items and total, then save one bill with one linked expense.',
+      'Yes. Amounts are recorded in PKR by default, and scanning understands "Rs" amounts and the day-first dates common on Pakistani bills. Upload a JPG, PNG, WEBP or PDF up to 4 MB, review the extracted vendor, date, line items and total, then save one bill with one linked expense.',
   },
   {
     id: 'how-bill-scanning-works',
@@ -149,7 +149,7 @@ export const FAQ = [
     id: 'which-files-and-currencies',
     question: 'Which file types and currencies are supported?',
     answer:
-      'Bills can be uploaded as JPG, PNG, WEBP or PDF files up to 8 MB. Amounts can be recorded in PKR, USD, EUR, GBP or INR.',
+      'Bills can be uploaded as JPG, PNG, WEBP or PDF files up to 4 MB. Amounts can be recorded in PKR, USD, EUR, GBP or INR.',
   },
   {
     id: 'duplicate-bills',

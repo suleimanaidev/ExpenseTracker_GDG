@@ -3,16 +3,19 @@
 Personal finance dashboard: track expenses, manage bills and invoices, set category
 budgets, and ask an AI assistant about your spending.
 
-The repository is split into two independently deployable apps so the UI and the API can
-scale separately:
+The whole app is one Next.js project. The App Router renders the UI and serves the
+server-side metadata, while the Express API is mounted under `/api` as a Pages API route —
+so a single deployment (e.g. one Vercel project) serves both the site and the API on one
+origin, and the refresh cookie stays first-party.
 
-| Directory | Stack | Default port |
-|---|---|---|
-| `frontend/` | Next.js 16 · React 19 · App Router | `3000` |
-| `backend/` | Express 4 · Supabase/Postgres with legacy Mongo adapter | `5000` |
+| Path | What it is |
+|---|---|
+| `frontend/app/` | App Router pages, layouts, metadata, `robots.txt`, `llms.txt` |
+| `frontend/pages/api/[[...path]].js` | Mounts the Express API on every `/api/*` request |
+| `frontend/server/` | The Express API: routes, controllers, middleware, Supabase data layer |
 
 
-More detail: [backend/README.md](backend/README.md) (full API reference)
+More detail: [frontend/server/README.md](frontend/server/README.md) (full API reference)
 
 ---
 
@@ -26,7 +29,7 @@ More detail: [backend/README.md](backend/README.md) (full API reference)
 - Transactions page (Transactions and Bills tabs) with search, category filter, date range and sorting
 
 **Bills and invoices**
-- Create bills manually or by scanning a JPG, PNG, WEBP or PDF (up to 8 MB)
+- Create bills manually or by scanning a JPG, PNG, WEBP or PDF (up to 4 MB)
 - A scan is only a draft: you review it and nothing is saved until you confirm
 - Duplicate protection (same vendor and invoice number, or same vendor, total and date)
 - Paid / unpaid status with a derived overdue state, due-soon summary
@@ -90,28 +93,24 @@ Set `NEXT_PUBLIC_SITE_URL` in production so canonical URLs, the sitemap and JSON
 
 ## Quick start
 
-You need Node.js 20.9 or newer and a database configured for the backend.
+You need Node.js 22.19 or newer and a Supabase project configured.
 
 ```bash
-# 1. Install both apps
+# 1. Install
 npm run install:all
 
-# 2. Backend
-cd backend
-cp .env.example .env       # PowerShell: Copy-Item .env.example .env
-# Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, JWT secrets and an AI provider key.
-# Apply supabase/schema.sql to the Supabase project before starting the API.
-npm run seed               # optional demo users and sample expenses
-npm run dev
-
-# 3. Frontend (new terminal)
+# 2. Configure the API
 cd frontend
 cp .env.example .env       # PowerShell: Copy-Item .env.example .env
-npm run dev
+# Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, JWT secrets and an AI provider key.
+# Apply supabase/schema.sql to the Supabase project before starting the app.
+
+# 3. Run
+npm run dev                # Next.js dev server: site + API on http://localhost:3000
 ```
 
-Open <http://localhost:3000>. From the repo root you can also run
-`npm run dev:backend` and `npm run dev:frontend`.
+Everything — pages and API — is served from `http://localhost:3000`. There is no separate
+backend process; the API lives under `/api` inside the same Next.js app.
 
 Seeded demo accounts (`npm run seed`; change or remove them outside local development):
 
@@ -123,29 +122,8 @@ Seeded demo accounts (`npm run seed`; change or remove them outside local develo
 To make an existing account an admin:
 
 ```bash
-cd backend && npm run create-admin -- you@example.com
+npm run create-admin -- you@example.com
 ```
-
-### Troubleshooting: port 5000 already in use
-
-Only one backend should run on port `5000`. If `npm run dev:backend` reports
-`EADDRINUSE`, the API is probably already running. Check it first:
-
-```powershell
-Invoke-WebRequest http://localhost:5000/api/health
-```
-
-If it returns `200`, keep the existing process. To restart it on purpose, stop only the
-listener:
-
-```powershell
-netstat -ano | Select-String ':5000'
-Stop-Process -Id <PID>
-npm run dev:backend
-```
-
-To use another API port, set `PORT` in `backend/.env` and point `NEXT_PUBLIC_API_URL` in
-`frontend/.env` at the same backend address.
 
 ---
 
@@ -155,18 +133,17 @@ Run from the repository root.
 
 | Command | Description |
 |---|---|
-| `npm run install:all` | Install frontend and backend dependencies |
-| `npm run dev:frontend` | Start the Next.js dev server |
-| `npm run dev:backend` | Start the Express API |
+| `npm run install:all` | Install dependencies |
+| `npm run dev` | Start the Next.js dev server (site + API) |
 | `npm run seed` | Seed demo data |
-| `npm test` | Backend tests |
-| `npm run test:frontend` | Frontend tests |
-| `npm run lint` | ESLint (frontend, zero warnings allowed) |
-| `npm run format:check` | Prettier check (frontend) |
-| `npm run build` | Production build of the Next.js frontend |
+| `npm run create-admin -- <email>` | Promote an account to admin |
+| `npm test` | Both test suites (client + API) |
+| `npm run test:frontend` | Client tests only |
+| `npm run test:server` | API tests only |
+| `npm run lint` | ESLint (zero warnings allowed) |
+| `npm run format:check` | Prettier check |
+| `npm run build` | Production build |
 | `npm run check` | Lint, format check, both test suites and the build |
-
-Backend extra (run inside `backend/`): `npm run create-admin -- <email>`.
 
 ---
 
@@ -191,7 +168,7 @@ Backend extra (run inside `backend/`): `npm run create-admin -- <email>`.
 | `FRONTEND_URL` | Allowed CORS origin |
 | `ADMIN_RATE_LIMIT_PER_MINUTE` | Admin API requests per minute (default `120`) |
 | `DEFAULT_AI_DAILY_LIMIT` | Daily AI requests per user for new accounts, counted across chat, analysis and scans (default `100`) |
-| `MAX_UPLOAD_SIZE_BYTES` | Maximum bill attachment size (default 8 MB) |
+| `MAX_UPLOAD_SIZE_BYTES` | Maximum bill attachment size (default 4 MB; 4194304 — sized to fit the Vercel serverless request-body cap) |
 | `CLOUDINARY_URL` | Optional. Used for private bill storage when `BILL_STORAGE=cloudinary` |
 
 `frontend/.env` (see `frontend/.env.example`)

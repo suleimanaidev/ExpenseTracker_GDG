@@ -4,7 +4,7 @@ import { confidenceLevel } from '../lib/confidence';
 import { COOLDOWN_CAP_SECONDS } from '../lib/rateLimit';
 import { useCountdown } from '../lib/useCountdown';
 
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 // Server codes meaning "the file was read and is not a usable bill". They get a
@@ -79,7 +79,7 @@ export default function BillScanner({ file, onFileChange, onScanned, onBusyChang
       setProblem({
         kind: 'invalid',
         title: 'File is too large',
-        message: `This file is ${formatSize(next.size)}. The limit is 8 MB.`,
+        message: `This file is ${formatSize(next.size)}. The limit is 4 MB.`,
       });
       setPhase('failed');
       return;
@@ -191,7 +191,7 @@ export default function BillScanner({ file, onFileChange, onScanned, onBusyChang
             Drop a bill here or <u>browse</u>
           </span>
           <span className="scan-drop-hint">
-            Receipt, invoice or utility bill · JPG, PNG, WEBP or PDF · up to 8 MB
+            Receipt, invoice or utility bill · JPG, PNG, WEBP or PDF · up to 4 MB
           </span>
         </label>
       ) : (
