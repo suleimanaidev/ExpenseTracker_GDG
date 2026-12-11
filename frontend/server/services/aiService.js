@@ -275,6 +275,66 @@ const geminiChatProposal = async ({ question, history = [], systemInstruction })
 };
 
 /**
+ * Streams a chat answer token by token so the UI can show the first words while
+ * the model is still writing. Tool calls arrive as parts too and are resolved
+ * by the caller, exactly like the JSON endpoint does.
+ */
+const geminiChatStream = async (
+  { question, history = [], systemInstruction },
+  onDelta = () => {}
+) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return { answers: NO_PROVIDER_MESSAGE, isFallback: true };
+  }
+
+  const streamUrl = `${GEMINI_ENDPOINT.replace(':generateContent', ':streamGenerateContent')}?alt=sse`;
+  const response = await fetch(`${streamUrl}&key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: buildChatContents(question, history, systemInstruction),
+      tools: buildChatTools(),
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 700,
+      },
+    }),
+    signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+  });
+
+  if (!response.ok) throw new Error(`Gemini API returned status ${response.status}`);
+  if (!response.body) throw new Error('Gemini returned an empty stream');
+
+  let text = '';
+  let toolCall = null;
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  // SSE frames end with a blank line; every `data:` line carries one JSON chunk.
+  for await (const chunk of response.body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    let sep;
+    while ((sep = buffer.indexOf('\n\n')) !== -1) {
+      const frame = buffer.slice(0, sep);
+      buffer = buffer.slice(sep + 2);
+      for (const line of frame.split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        const part = JSON.parse(line.slice(6))?.candidates?.[0]?.content?.parts?.[0];
+        if (!part) continue;
+        if (part.text) {
+          text += part.text;
+          onDelta(part.text);
+        }
+        if (part.functionCall) toolCall = part.functionCall;
+      }
+    }
+  }
+
+  return { answers: text, toolCall, isFallback: false };
+};
+
+/**
  * Runs a request through every provider that has a key, in order, and returns the
  * first answer. A failure (quota, outage, unusable output) moves on to the next
  * provider; only when all of them fail is the last error thrown. With no key at
@@ -311,3 +371,7 @@ export const generateAIChatProposal = withProviders('chat', {
   openai: (args) => compatChat('openai', args),
   groq: (args) => compatChat('groq', args),
 });
+
+// Streaming stays on Gemini alone: on any failure the client falls back to the
+// JSON endpoint, which carries the multi-provider retry chain.
+export const generateAIChatStream = (args, onDelta) => geminiChatStream(args, onDelta);

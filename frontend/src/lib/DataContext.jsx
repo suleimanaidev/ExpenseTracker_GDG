@@ -775,6 +775,95 @@ export function DataProvider({ children }) {
     },
     [notify]
   );
+  // Text turns stream token by token so the bubble fills in while the model
+  // writes, instead of appearing whole after several seconds. Any failure
+  // returns null and the caller falls back to the JSON endpoint, which also
+  // carries the multi-provider retry chain and handles attached files.
+  const streamChatTurn = useCallback(
+    async ({ question, history }) => {
+      if (typeof window === 'undefined' || !window.fetch) return null;
+
+      let resp;
+      try {
+        const token = api.getToken?.();
+        resp = await fetch('/api/insight/chat/stream', {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            question,
+            history,
+            clientData: { budget, currency, entries: monthEntries },
+          }),
+        });
+      } catch {
+        return null;
+      }
+      if (!resp.ok || !resp.body) return null;
+
+      const placeholderIndex = messages.length;
+      setMessages((prev) => [...prev, { role: 'ai', text: '' }]);
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let full = '';
+      let proposal = null;
+      let failed = false;
+
+      const consumeFrame = (frame) => {
+        const eventLine = frame.split('\n').find((line) => line.startsWith('event: '));
+        const dataLine = frame.split('\n').find((line) => line.startsWith('data: '));
+        if (!dataLine) return;
+        const payload = JSON.parse(dataLine.slice(6));
+        const event = eventLine ? eventLine.slice(7) : 'message';
+        if (event === 'delta') {
+          full += payload.delta;
+          setMessages((prev) => {
+            const next = [...prev];
+            next[placeholderIndex] = { role: 'ai', text: full };
+            return next;
+          });
+        } else if (event === 'proposal') {
+          proposal = payload.proposal;
+        } else if (event === 'done') {
+          full = payload.reply ?? full;
+          proposal = payload.proposal ?? proposal;
+        } else if (event === 'error') {
+          failed = true;
+        }
+      };
+
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let sep;
+          while ((sep = buffer.indexOf('\n\n')) !== -1) {
+            const frame = buffer.slice(0, sep);
+            buffer = buffer.slice(sep + 2);
+            consumeFrame(frame);
+          }
+        }
+      } catch {
+        failed = true;
+      }
+
+      if (failed || !full) {
+        // Drop the partial bubble so the JSON fallback cannot double the answer.
+        setMessages((prev) => prev.slice(0, placeholderIndex));
+        return null;
+      }
+
+      return { reply: full, answers: full, proposal };
+    },
+    [messages, budget, currency, monthEntries]
+  );
+
   const sendChatMessage = useCallback(
     async ({ question = '', file = null, note = '' } = {}) => {
       const q = question.trim();
@@ -798,6 +887,14 @@ export function DataProvider({ children }) {
           form.append('bill', file);
           data = await api.post('/api/insight/chat', form);
         } else {
+          const streamed = await streamChatTurn({ question: q, history });
+          if (streamed) {
+            saveExchange([
+              { role: 'user', text: displayText },
+              { role: 'ai', text: streamed.reply },
+            ]);
+            return streamed;
+          }
           data = await api.post('/api/insight/chat', {
             question: q,
             history,
@@ -852,7 +949,7 @@ export function DataProvider({ children }) {
         setChatLoading(false);
       }
     },
-    [messages, budget, currency, monthEntries, saveExchange]
+    [messages, budget, currency, monthEntries, saveExchange, streamChatTurn]
   );
 
   const resetChat = useCallback(() => {

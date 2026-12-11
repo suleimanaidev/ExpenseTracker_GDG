@@ -36,35 +36,13 @@ export default function InsightsPage() {
   const [chatInput, setChatInput] = useState('');
   const [attachment, setAttachment] = useState(null);
   const [attachmentError, setAttachmentError] = useState('');
-  const [listening, setListening] = useState(false);
   const [billNote, setBillNote] = useState('');
-  const [voiceError, setVoiceError] = useState('');
   const [dragging, setDragging] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [voiceLang, setVoiceLang] = useState('en-IN');
-  const [speaking, setSpeaking] = useState(false);
   const [savingProposal, setSavingProposal] = useState(null);
 
-  useEffect(() => {
-    try {
-      setVoiceLang(localStorage.getItem('ledger:voice-lang') || 'en-IN');
-    } catch {
-      setVoiceLang('en-IN');
-    }
-  }, []);
   const blockedFor = useCountdown(chatBlockedUntil);
-  const sendRef = useRef(null);
-  const heardRef = useRef('');
-  const finalTranscriptRef = useRef('');
-  const stoppingRef = useRef(false);
-  const restartCountRef = useRef(0);
-  const sentByVoiceRef = useRef(false);
-  // Text waiting for a user gesture when the browser refuses speechSynthesis
-  // outside one: a voice question is sent, the AI thinks for seconds, and the
-  // tap that opened the mic is no longer "active" when the answer lands.
-  const pendingSpeechRef = useRef(null);
   const fileInputRef = useRef(null);
-  const recognitionRef = useRef(null);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -74,18 +52,6 @@ export default function InsightsPage() {
     'how much budget is left?',
     'how much did I spend on transport?',
   ];
-
-  const speechSupported =
-    typeof window !== 'undefined' &&
-    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
-
-  useEffect(
-    () => () => {
-      recognitionRef.current?.abort?.();
-      window.speechSynthesis?.cancel();
-    },
-    []
-  );
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -98,9 +64,6 @@ export default function InsightsPage() {
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [chatInput]);
-
-  // The most recent AI answer, for the manual read-aloud button.
-  const lastAiText = [...messages].reverse().find((m) => m.role === 'ai' && m.text)?.text || '';
 
   async function sendChat(e, overrideQuestion = null) {
     e?.preventDefault();
@@ -116,82 +79,20 @@ export default function InsightsPage() {
     setAttachment(null);
     setBillNote('');
     setAttachmentError('');
-    setVoiceError('');
 
-    const viaVoice = sentByVoiceRef.current;
-    sentByVoiceRef.current = false;
-    window.speechSynthesis?.cancel();
-
-    const data = await sendChatMessage({ question: q, file, note });
-    const reply = data?.reply || data?.answers;
-    if (reply && viaVoice) speak(toPlainText(reply));
+    await sendChatMessage({ question: q, file, note });
   }
 
-  // A spoken question gets a spoken answer, like a voice assistant. Urdu script uses an
-  // Urdu voice; Roman Urdu and English read best with an Indian-English one.
-  function speak(text, fromGesture = false) {
-    if (!('speechSynthesis' in window) || !text) return;
-    const utterance = new SpeechSynthesisUtterance(text.slice(0, 600));
-    utterance.lang = /[\u0600-\u06ff]/.test(text) ? 'ur-PK' : 'en-IN';
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = (event) => {
-      setSpeaking(false);
-      // Chrome, Edge and Safari block speak() outside a user gesture, and the
-      // answer lands seconds after the tap that sent the question. Keep the
-      // text and read it on the next tap or keypress instead of staying silent.
-      const blocked = event.error === 'not-allowed' || event.error === 'synthesis-failed';
-      if (blocked && !fromGesture) armPendingSpeech(text);
-    };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
-  }
-
-  function armPendingSpeech(text) {
-    pendingSpeechRef.current = text;
-    const flush = () => {
-      window.removeEventListener('pointerdown', flush);
-      window.removeEventListener('keydown', flush);
-      const pending = pendingSpeechRef.current;
-      pendingSpeechRef.current = null;
-      if (pending) speak(pending, true);
-    };
-    window.addEventListener('pointerdown', flush);
-    window.addEventListener('keydown', flush);
-  }
-
-  function stopSpeaking() {
-    pendingSpeechRef.current = null;
-    window.speechSynthesis?.cancel();
-    setSpeaking(false);
-  }
-
-  // Switches the recognizer to the other language without sending what was heard.
-  function switchVoiceLang() {
-    const next = voiceLang === 'en-IN' ? 'ur-PK' : 'en-IN';
-    setVoiceLang(next);
-    localStorage.setItem('ledger:voice-lang', next);
-    heardRef.current = '';
-    setChatInput('');
-    const previous = recognitionRef.current;
-    recognitionRef.current = null;
-    previous?.abort?.();
-    setListening(false);
-    setTimeout(() => startListening(next), 250);
-  }
   function startNewChat() {
     resetChat();
     setAttachment(null);
     setAttachmentError('');
-    setVoiceError('');
     setBillNote('');
     setHistoryOpen(false);
-    stopSpeaking();
   }
 
   async function validateAttachment(file) {
     setAttachmentError('');
-    setVoiceError('');
 
     if (!file) return;
 
@@ -217,116 +118,6 @@ export default function InsightsPage() {
     }
     setAttachment(file);
   }
-
-  function stopListening() {
-    // Flag the explicit stop so the recognizer's onend can finalize and send
-    // what was heard. onend does setListening(false); we don't do it here.
-    stoppingRef.current = true;
-    recognitionRef.current?.stop();
-  }
-
-  // ChatGPT-style voice input: the mic stays open until the user presses Stop.
-  // Pauses and silences never auto-send; the full transcript is sent only on
-  // an explicit Stop. The transcript streams into the box as you speak.
-  function startListening(langOverride) {
-    if (!speechSupported) {
-      setVoiceError('Voice input is not supported in this browser. Try Chrome or Edge.');
-      return;
-    }
-    if (listening) {
-      stopListening();
-      return;
-    }
-
-    setVoiceError('');
-    setAttachmentError('');
-    window.speechSynthesis?.cancel();
-    heardRef.current = '';
-    finalTranscriptRef.current = '';
-    stoppingRef.current = false;
-    restartCountRef.current = 0;
-
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = new Recognition();
-
-    recognition.lang = typeof langOverride === 'string' ? langOverride : voiceLang;
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    recognition.onresult = (event) => {
-      // Browsers end and restart continuous sessions periodically, so confirmed
-      // finals are accumulated in finalTranscriptRef rather than relying on
-      // event.results history.
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        if (event.results[i].isFinal) {
-          const final = (event.results[i][0]?.transcript || '').trim();
-          if (final) finalTranscriptRef.current += ` ${final}`;
-          restartCountRef.current = 0; // heard speech; reset the restart budget
-        }
-      }
-      const interim = (event.results[event.results.length - 1][0]?.transcript || '').trim();
-      heardRef.current = (finalTranscriptRef.current + (interim ? ` ${interim}` : '')).trim();
-      setChatInput(heardRef.current.slice(0, 500));
-    };
-
-    recognition.onerror = (event) => {
-      if (recognitionRef.current !== recognition) return;
-      // 'no-speech' and 'aborted' are not fatal: onend fires right after and
-      // either restarts the session (auto-end) or finalizes it (explicit Stop).
-      if (event.error === 'no-speech' || event.error === 'aborted') return;
-      heardRef.current = '';
-      setListening(false);
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setVoiceError(
-          'Microphone permission is blocked. Allow microphone access in your browser, then try again.'
-        );
-      } else {
-        setVoiceError('Voice input stopped unexpectedly. Please try again.');
-      }
-    };
-
-    recognition.onend = () => {
-      if (recognitionRef.current !== recognition) return;
-      if (stoppingRef.current) {
-        // Explicit Stop: finalize and send whatever was heard.
-        setListening(false);
-        const heard = heardRef.current;
-        heardRef.current = '';
-        finalTranscriptRef.current = '';
-        if (heard) {
-          sentByVoiceRef.current = true;
-          sendRef.current?.(null, heard);
-        }
-        return;
-      }
-      // The browser ended the session on its own (silence timeout, etc.).
-      // Keep recording until the user presses Stop; a cap prevents a tight
-      // end/restart loop that never hears speech from spinning forever.
-      if (restartCountRef.current >= 8) {
-        setListening(false);
-        return;
-      }
-      restartCountRef.current += 1;
-      try {
-        recognition.start();
-      } catch {
-        setListening(false);
-      }
-    };
-
-    recognitionRef.current = recognition;
-    setListening(true);
-
-    try {
-      recognition.start();
-    } catch {
-      setListening(false);
-      setVoiceError('Voice input could not start. Please try again.');
-    }
-  }
-
-  // The recognizer's callbacks outlive a render; this keeps them calling the latest send.
-  sendRef.current = sendChat;
 
   async function confirmExpenses(items, messageIndex) {
     try {
@@ -601,31 +392,9 @@ export default function InsightsPage() {
             />
           )}
 
-          {(attachmentError || voiceError) && (
+          {attachmentError && (
             <div className="form-error" role="alert">
-              {attachmentError || voiceError}
-            </div>
-          )}
-
-          {listening && (
-            <div className="chat-listening" role="status">
-              <span className="chat-listening-dot" aria-hidden="true" />
-              <span>
-                Listening in {voiceLang === 'en-IN' ? 'English' : 'Urdu'}… keep talking, tap Stop to
-                send.
-              </span>
-              <button type="button" className="chat-listening-link" onClick={switchVoiceLang}>
-                {voiceLang === 'en-IN' ? 'Switch to اردو' : 'Switch to English'}
-              </button>
-            </div>
-          )}
-          {speaking && !listening && (
-            <div className="chat-listening" role="status">
-              <span className="chat-listening-dot" aria-hidden="true" />
-              <span>Speaking the answer…</span>
-              <button type="button" className="chat-listening-link" onClick={stopSpeaking}>
-                Stop
-              </button>
+              {attachmentError}
             </div>
           )}
 
@@ -682,63 +451,6 @@ export default function InsightsPage() {
               disabled={chatLoading}
               aria-label="Message Ledger AI"
             />
-
-            {lastAiText && (
-              <button
-                type="button"
-                className={`chat-tool-button${speaking ? ' is-listening' : ''}`}
-                onClick={() => (speaking ? stopSpeaking() : speak(lastAiText, true))}
-                aria-label={
-                  speaking ? 'Stop reading the answer aloud' : 'Read the last answer aloud'
-                }
-                title={speaking ? 'Stop reading' : 'Read the last answer aloud'}
-              >
-                <svg
-                  width="19"
-                  height="19"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M11 5 6 9H3v6h3l5 4V5Z" />
-                  <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-                  <path d="M18.5 5.5a9 9 0 0 1 0 13" />
-                </svg>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className={`chat-tool-button chat-mic-button${listening ? ' is-listening' : ''}`}
-              onClick={() => (listening ? stopListening() : startListening())}
-              disabled={!speechSupported}
-              aria-label={listening ? 'Stop and send' : 'Use voice input'}
-              title={
-                !speechSupported
-                  ? 'Voice input is not supported in this browser'
-                  : listening
-                    ? 'Stop and send'
-                    : 'Use voice input'
-              }
-            >
-              <svg
-                width="19"
-                height="19"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" />
-              </svg>
-            </button>
 
             <button
               type="submit"

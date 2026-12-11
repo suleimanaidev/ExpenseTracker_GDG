@@ -231,9 +231,7 @@ export default function LandingPage() {
                 </div>
                 <span>05</span>
                 <h3>Ledger AI</h3>
-                <p>
-                  Ask about your spending in English, Roman Urdu or Urdu, by typing or by voice.
-                </p>
+                <p>Ask about your spending in English, Roman Urdu or Urdu, by typing.</p>
               </article>
               <article className="fin-feature-card">
                 <div className="fin-feature-icon">

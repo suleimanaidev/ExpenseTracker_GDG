@@ -285,28 +285,3 @@
     transition: none;
   }
 }
-
-/* ─── Voice status line (listening / speaking) ─── */
-.chat-listening {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.chat-listening-link {
-  margin-left: auto;
-  padding: 4px 10px;
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--gold);
-  background: none;
-  border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--border));
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.chat-listening-link:hover {
-  background: var(--gold-dim);
-}

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getInsight, chatInsight } from '../controllers/aiController.js';
+import { getInsight, chatInsight, chatInsightStream } from '../controllers/aiController.js';
 import { authenticate } from '../middleware/auth.js';
 import { enforceAiDailyLimit } from '../middleware/aiLimit.js';
 import { handleBillUpload, verifyBillFile } from '../middleware/upload.js';
@@ -23,5 +23,6 @@ router.post(
   },
   chatInsight
 );
+router.post('/insight/chat/stream', aiLimiter, enforceAiDailyLimit('chat'), chatInsightStream);
 
 export default router;

@@ -75,6 +75,12 @@ app.use(
         if (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
           return callback(null, true);
         }
+        // Cloudflare quick tunnels get a random hostname on every run, so the
+        // dev server accepts any of them to make sharing the local app work.
+        // Production keeps the strict allowlist above.
+        if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin)) {
+          return callback(null, true);
+        }
       }
       return callback(new Error('Not allowed by CORS'), false);
     },
