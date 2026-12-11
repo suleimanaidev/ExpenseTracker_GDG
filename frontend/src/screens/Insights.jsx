@@ -40,6 +40,11 @@ export default function InsightsPage() {
   const [dragging, setDragging] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [savingProposal, setSavingProposal] = useState(null);
+  // Questions typed while the AI is still answering wait here instead of being
+  // dropped; the count drives the "waiting" hint above the composer.
+  const [queuedCount, setQueuedCount] = useState(0);
+  const queueRef = useRef([]);
+  const sendChatRef = useRef(null);
 
   const blockedFor = useCountdown(chatBlockedUntil);
   const fileInputRef = useRef(null);
@@ -68,7 +73,26 @@ export default function InsightsPage() {
   async function sendChat(e, overrideQuestion = null) {
     e?.preventDefault();
     const q = (overrideQuestion ?? chatInput).trim();
-    if ((!q && !attachment) || chatLoading || blockedFor > 0) return;
+    if (!q && !attachment) return;
+
+    // Typing the next question while the AI is still answering used to swallow
+    // it without a word. Text questions wait in a short queue and go out when
+    // the current answer finishes (or the rate-limit countdown ends).
+    if (chatLoading || blockedFor > 0) {
+      if (overrideQuestion === null && q && !attachment) {
+        if (queueRef.current.length < 5) {
+          queueRef.current.push(q);
+          setQueuedCount(queueRef.current.length);
+          setChatInput('');
+          setAttachment(null);
+          setBillNote('');
+          setAttachmentError('');
+        }
+      } else if (overrideQuestion === null) {
+        notify('Please wait for the current answer before sending a document.');
+      }
+      return;
+    }
 
     // Hand the work (and the in-flight request) to the shared data layer so
     // leaving the page cannot cancel the answer or clear the conversation.
@@ -82,6 +106,23 @@ export default function InsightsPage() {
 
     await sendChatMessage({ question: q, file, note });
   }
+
+  // The composer's send handler is re-created every render; the flush effect
+  // below reads it through this ref instead of chasing it as a dependency.
+  sendChatRef.current = sendChat;
+
+  // Once the current answer (or the rate-limit pause) is over, send the next
+  // queued question so nothing the user typed disappears.
+  useEffect(() => {
+    if (chatLoading || blockedFor > 0) return;
+    const next = queueRef.current.shift();
+    if (!next) {
+      setQueuedCount(0);
+      return;
+    }
+    setQueuedCount(queueRef.current.length);
+    sendChatRef.current?.(null, next);
+  }, [chatLoading, blockedFor]);
 
   function startNewChat() {
     resetChat();
@@ -396,6 +437,13 @@ export default function InsightsPage() {
             <div className="form-error" role="alert">
               {attachmentError}
             </div>
+          )}
+
+          {queuedCount > 0 && (
+            <p className="form-hint" role="status">
+              {queuedCount} message{queuedCount === 1 ? '' : 's'} waiting — sending after the
+              current answer.
+            </p>
           )}
 
           <input
