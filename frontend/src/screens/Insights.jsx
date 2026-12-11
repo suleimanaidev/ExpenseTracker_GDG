@@ -496,7 +496,6 @@ export default function InsightsPage() {
                   sendChat(e);
                 }
               }}
-              disabled={chatLoading}
               aria-label="Message Ledger AI"
             />
 
