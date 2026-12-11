@@ -14,6 +14,10 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // Dev-only: a Cloudflare quick tunnel gets a new hostname on every run, so
+  // allow dev resources (HMR websockets) from any tunnel host. Ignored in
+  // production builds.
+  allowedDevOrigins: ['*.trycloudflare.com'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
