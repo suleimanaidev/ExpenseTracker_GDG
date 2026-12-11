@@ -15,21 +15,34 @@
 export const SITE = {
   name: 'Ledger',
   alternateName: 'Ledger Pakistan',
-  title: 'Ledger | Expense Tracker for Pakistan with AI Bill Scanning',
+  title: 'Ledger | Free Expense Tracker Pakistan & AI Bill Scanner',
   tagline: 'Track expenses in PKR, scan Pakistani bills and ask AI about your money.',
   description:
-    'Free expense tracker for Pakistan: track spending in PKR, set budgets and scan bills with AI. Ask questions in English, Roman Urdu or Urdu.',
+    'Free online expense tracker for Pakistan: track spending in PKR, set monthly budgets, scan bills with AI, and ask in English, Roman Urdu or Urdu. No bank sync.',
   keywords: [
     'expense tracker Pakistan',
+    'free expense tracker Pakistan',
+    'online expense tracker Pakistan',
     'expense tracker app Pakistan',
+    'expense tracker without bank sync',
+    'expense tracker without subscription',
+    'expense tracker online free Pakistan',
     'money tracker Pakistan',
     'expense manager app Pakistan',
     'budget app Pakistan',
+    'daily expense tracker',
+    'expense tracker for daily expenses',
     'bill scanner app',
     'receipt scanner',
     'AI receipt scanner',
     'PKR expense tracker',
     'Urdu expense tracker',
+    'kharcha tracker',
+    'expense tracker meaning in Urdu',
+    'tracking expenses meaning in Urdu',
+    'expense sheet kaise banaye',
+    'expense tracker kya hota hai',
+    'how to track expenses in Pakistan',
     'Roman Urdu finance assistant',
     'personal finance app',
   ],
@@ -51,7 +64,7 @@ export const SITE = {
   applicationSubCategory: 'Personal expense tracker',
   /** Written last time the public copy changed. Used for JSON-LD freshness. */
   datePublished: '2026-01-15',
-  dateModified: '2026-12-10',
+  dateModified: '2026-12-12',
   dateModifiedLabel: 'December 2026',
 };
 
@@ -84,7 +97,7 @@ export const AT_A_GLANCE = [
   },
   {
     label: 'Currencies',
-    value: 'PKR, USD, EUR, GBP and INR, with PKR as the default.',
+    value: 'PKR and USD, with PKR as the default.',
   },
   {
     label: 'Languages',
@@ -105,11 +118,36 @@ export const WHO_FOR = [
   'People in Pakistan who want to record daily spending in PKR in a few seconds.',
   'Anyone with paper utility bills, receipts or invoices who wants them searchable and linked to expenses.',
   'Users who budget monthly and want a warning before they overspend.',
+  'Students and first-job earners who want to track daily kharcha in PKR without building an expense sheet.',
   'Urdu or Roman Urdu speakers who would rather ask a question than fill a form.',
 ];
 
+/**
+ * Bilingual definition of the category itself. "Expense tracker kya hota hai"
+ * is a real question people type in Pakistan, so the guide page answers it in
+ * one sentence before moving on to the how-to.
+ */
+export const EXPENSE_TRACKER_MEANING =
+  'An expense tracker is a record of your spending. "Expense tracker kya hota hai" means "what is an expense tracker": it is a kharcha tracker that groups each purchase by category and date, totals it, and compares the total with a monthly budget so you can see where your money goes.';
+
+/** The how-to that the guide page renders and its HowTo schema describes. */
+export const TRACKING_STEPS = [
+  {
+    name: 'Choose one place to record spending',
+    text: 'Keep every expense in one ledger instead of notes, screenshots and memory. Ledger stores expenses and bills together in your account.',
+  },
+  {
+    name: 'Add each expense the same day',
+    text: 'Enter the amount in PKR, choose a category and date, and add a note if it helps. A receipt or invoice can be scanned and reviewed instead of typed.',
+  },
+  {
+    name: 'Review the month against a budget',
+    text: 'Set a monthly budget, watch the progress and safe-to-spend figure, and use the category breakdown to see which expenses are growing.',
+  },
+];
+
 export const FEATURES = [
-  'PKR-first expense tracking with USD, EUR, GBP and INR support',
+  'PKR-first expense tracking with USD support',
   'Expense tracking with categories, notes and dates',
   'Monthly budgets with progress and over-budget warnings',
   'AI bill and invoice scanning from JPG, PNG, WEBP or PDF',
@@ -149,7 +187,7 @@ export const FAQ = [
     id: 'which-files-and-currencies',
     question: 'Which file types and currencies are supported?',
     answer:
-      'Bills can be uploaded as JPG, PNG, WEBP or PDF files up to 4 MB. Amounts can be recorded in PKR, USD, EUR, GBP or INR.',
+      'Bills can be uploaded as JPG, PNG, WEBP or PDF files up to 4 MB. Amounts can be recorded in PKR or USD.',
   },
   {
     id: 'duplicate-bills',
@@ -187,13 +225,13 @@ export const FAQ = [
     id: 'utility-bill-checker',
     question: 'Is Ledger a utility bill checker?',
     answer:
-      'No. Ledger is not an online MEPCO, GEPCO or K-Electric bill checker and does not look up bill amounts from a utility. It scans a photo or PDF of a bill you already have, extracts the vendor, dates, line items and total, and saves it as one reviewed expense.',
+      'No. Ledger is not an online MEPCO, GEPCO or K-Electric bill checker and does not look up bill amounts from a utility. If you want to check a utility amount, use your distribution company’s official bill portal. Ledger scans a photo or PDF of a bill you already have, extracts the vendor, dates, line items and total, and saves it as one reviewed expense.',
   },
   {
     id: 'excel-comparison',
-    question: 'Does Ledger replace an Excel expense tracker?',
+    question: 'Does Ledger replace an Excel or Google Sheets expense tracker?',
     answer:
-      'Ledger is an app rather than a spreadsheet: it stores expenses and bills, tracks a monthly budget, scans paper bills and answers questions about your spending. You do not have to maintain formulas or copy rows, and the same record is visible on desktop and mobile.',
+      'Ledger is an app rather than a spreadsheet: it stores expenses and bills, tracks a monthly budget, scans paper bills and answers questions about your spending. You do not have to maintain formulas, categories or rows the way you would in Excel or Google Sheets, and the same record is visible on desktop and mobile.',
   },
   {
     id: 'privacy',
@@ -207,7 +245,65 @@ export const FAQ = [
     answer:
       'Yes. Ledger runs in any modern web browser on desktop and mobile, with light and dark themes. If the server cannot be reached, the app falls back to a local demo mode stored in your browser.',
   },
+  {
+    id: 'kya-hota-hai',
+    question: 'Expense tracker kya hota hai? (What does expense tracker mean?)',
+    answer:
+      'An expense tracker, or kharcha tracker, is a record of what you spend, grouped by category and date so you can see where your money goes. In Ledger you add each expense in PKR or scan a bill, and the app totals it against your monthly budget. It is not a bank account and it does not move money.',
+  },
+  {
+    id: 'urdu-meaning',
+    question: 'What does expense tracker mean in Urdu?',
+    answer:
+      'Expense tracker in Urdu is kharcha tracker: kharcha (خرچہ) means expense, and a tracker keeps a record of it. In Ledger you add each expense in PKR or scan a bill, the app groups spending by category and date, and the monthly total is compared with your budget.',
+  },
+  {
+    id: 'expense-sheet',
+    question: 'How do I make an expense sheet in Excel or Google Sheets?',
+    answer:
+      'An expense sheet is a spreadsheet where each row is one expense with a date, category and amount, plus a formula that totals the month. It works while you keep it updated, but you maintain the formulas and copy each row yourself, and it cannot read a receipt. Ledger is the same idea without the sheet: add the expense or scan a bill, and the totals, categories and budget update together.',
+  },
+  {
+    id: 'daily-expenses',
+    question: 'How do I track daily expenses in Pakistan?',
+    answer:
+      'Pick one place to record every expense, add each purchase on the day it happens, and review the week against a monthly budget. In Ledger, add an expense with a category and date in PKR, or scan a receipt and confirm the details. The daily trend and category breakdown show where the month is going. You do not need Excel or a spreadsheet.',
+  },
+  {
+    id: 'scan-with-phone',
+    question: 'How do I scan a bill with my phone?',
+    answer:
+      'Open Ledger in your phone browser, go to Transactions → Add Bill, and choose or photograph a JPG, PNG, WEBP or PDF up to 4 MB. Ledger reads the vendor, dates, line items and total, you correct anything that is wrong, and nothing is saved until you confirm. It scans a bill you already have; it does not look up an amount from MEPCO, GEPCO or K-Electric.',
+  },
+  {
+    id: 'no-bank-sync',
+    question: 'Does Ledger need bank sync or a bank account?',
+    answer:
+      'No. Ledger does not connect to a bank, wallet or card. You add expenses yourself, or scan a bill and review the extracted vendor, date and total before saving. That means no bank credentials are shared and no transactions are imported automatically.',
+  },
+  {
+    id: 'best-free-pakistan',
+    question: 'What is the best free expense tracker app for Pakistan?',
+    answer:
+      'The best free option is the one you will keep using. Ledger is a free, browser-based expense tracker built for Pakistan: PKR is the default currency, bills can be scanned with AI, budgets warn you before you overspend, and questions can be asked in English, Roman Urdu or Urdu. It has no subscription and nothing to install.',
+  },
 ];
+
+/**
+ * The questions the guide page answers. Kept as ids so the guide, its FAQPage
+ * schema and `llms.txt` all render the exact same answers as the landing page.
+ */
+export const GUIDE_FAQ = [
+  'kya-hota-hai',
+  'urdu-meaning',
+  'daily-expenses',
+  'expense-sheet',
+  'scan-with-phone',
+  'no-bank-sync',
+  'utility-bill-checker',
+]
+  .map((id) => FAQ.find((item) => item.id === id))
+  .filter(Boolean);
 
 export const BILL_STEPS = [
   {
@@ -223,6 +319,9 @@ export const BILL_STEPS = [
     text: 'Confirm to save one bill with one linked expense. Duplicate protection blocks the same bill from being added twice.',
   },
 ];
+
+/** The informational guide that supports the product page without competing with it. */
+export const GUIDE_PATH = '/how-to-track-expenses-in-pakistan';
 
 /** Public, indexable pages. Everything behind sign-in is deliberately absent. */
 export const PUBLIC_PAGES = [
@@ -240,6 +339,14 @@ export const PUBLIC_PAGES = [
       'Ledger for Pakistan: who it is for, what it does, how PKR bill scanning works, supported formats and how account data is handled.',
     changefreq: 'monthly',
     priority: '0.7',
+  },
+  {
+    path: GUIDE_PATH,
+    title: 'How to Track Expenses in Pakistan',
+    description:
+      'A practical guide to tracking daily expenses in Pakistan: one place to record spending, PKR categories, monthly budgets and AI bill scanning.',
+    changefreq: 'monthly',
+    priority: '0.8',
   },
 ];
 
@@ -311,16 +418,25 @@ export const absoluteUrl = (siteUrl, path = '/') => {
 /** Primary market, reused by every entity that can carry an area. */
 const COUNTRY = { '@type': 'Country', name: SITE.country };
 
-export const faqJsonLd = () => ({
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  inLanguage: SITE.locale,
-  mainEntity: FAQ.map((item) => ({
-    '@type': 'Question',
-    name: item.question,
-    acceptedAnswer: { '@type': 'Answer', text: item.answer },
-  })),
-});
+const faqPage = (items, siteUrl, path) => {
+  const url = siteUrl ? absoluteUrl(siteUrl, path) : undefined;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    ...(url ? { '@id': `${url}#faq` } : {}),
+    inLanguage: SITE.locale,
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+};
+
+export const faqJsonLd = (siteUrl = '') => faqPage(FAQ, siteUrl, '/');
+
+export const guideFaqJsonLd = (siteUrl = '') => faqPage(GUIDE_FAQ, siteUrl, GUIDE_PATH);
 
 export const howToJsonLd = () => ({
   '@context': 'https://schema.org',
@@ -431,10 +547,18 @@ export const webPageJsonLd = (siteUrl) => {
       cssSelector: ['#hero-title', '#what-is-ledger p', '#faq summary h3'],
     },
     ...(url
-      ? { isPartOf: { '@id': `${url}#website` }, about: { '@id': `${url}#application` } }
+      ? {
+          isPartOf: { '@id': `${url}#website` },
+          about: { '@id': `${url}#application` },
+          // Ties the page to the FAQ block that sits on it, so an answer engine
+          // can resolve the questions without re-parsing the accordion.
+          mainEntity: { '@id': `${url}#faq` },
+        }
       : {}),
   };
 };
+
+const pageByPath = (path) => PUBLIC_PAGES.find((page) => page.path === path);
 
 /** About page as a document with its own URL. */
 export const aboutPageJsonLd = (siteUrl) => {
@@ -445,7 +569,7 @@ export const aboutPageJsonLd = (siteUrl) => {
     '@type': 'AboutPage',
     ...(url ? { '@id': `${url}#webpage`, url } : {}),
     name: 'About Ledger',
-    description: PUBLIC_PAGES[1].description,
+    description: pageByPath('/about')?.description ?? SITE.description,
     inLanguage: SITE.locale,
     keywords: SITE.keywords.join(', '),
     datePublished: SITE.datePublished,
@@ -463,6 +587,58 @@ export const aboutPageJsonLd = (siteUrl) => {
   };
 };
 
+/** The guide as an Article, with its own FAQ and how-to pointing at it. */
+export const guidePageJsonLd = (siteUrl) => {
+  const url = siteUrl ? absoluteUrl(siteUrl, GUIDE_PATH) : undefined;
+  const site = siteUrl ? absoluteUrl(siteUrl, '/') : undefined;
+  const image = siteUrl ? absoluteUrl(siteUrl, SITE.image) : undefined;
+  const page = pageByPath(GUIDE_PATH);
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    ...(url ? { '@id': `${url}#article`, url, mainEntityOfPage: url } : {}),
+    headline: 'How to Track Expenses in Pakistan',
+    description: page?.description ?? SITE.description,
+    inLanguage: SITE.locale,
+    keywords: SITE.keywords.join(', '),
+    datePublished: SITE.datePublished,
+    dateModified: SITE.dateModified,
+    ...(image ? { image } : {}),
+    author: site ? { '@type': 'Organization', '@id': `${site}#organization` } : undefined,
+    publisher: site ? { '@type': 'Organization', '@id': `${site}#organization` } : undefined,
+    about: site ? { '@id': `${site}#application` } : undefined,
+    isPartOf: site ? { '@id': `${site}#website` } : undefined,
+    speakable: {
+      '@type': 'SpeakableSpecification',
+      cssSelector: ['#guide-title', '#guide-answer', '#guide-faq summary h3'],
+    },
+  };
+};
+
+/** HowTo for tracking expenses, rendered as the numbered list on the guide. */
+export const trackingHowToJsonLd = (siteUrl = '') => {
+  const url = siteUrl ? absoluteUrl(siteUrl, GUIDE_PATH) : undefined;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    ...(url ? { '@id': `${url}#howto` } : {}),
+    name: 'How to track expenses in Pakistan',
+    description:
+      'Record daily spending in PKR in one place, review it against a monthly budget, and use categories to see where the money goes.',
+    inLanguage: SITE.locale,
+    totalTime: 'PT5M',
+    tool: [{ '@type': 'HowToTool', name: 'A web browser' }],
+    step: TRACKING_STEPS.map((step, index) => ({
+      '@type': 'HowToStep',
+      position: index + 1,
+      name: step.name,
+      text: step.text,
+    })),
+  };
+};
+
 /** Home > About breadcrumb, only emitted when absolute URLs exist. */
 export const aboutBreadcrumbJsonLd = (siteUrl) => {
   if (!siteUrl) return null;
@@ -477,6 +653,25 @@ export const aboutBreadcrumbJsonLd = (siteUrl) => {
         position: 2,
         name: 'About Ledger',
         item: absoluteUrl(siteUrl, '/about'),
+      },
+    ],
+  };
+};
+
+/** Home > Guide breadcrumb, only emitted when absolute URLs exist. */
+export const guideBreadcrumbJsonLd = (siteUrl) => {
+  if (!siteUrl) return null;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl(siteUrl, '/') },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'How to Track Expenses in Pakistan',
+        item: absoluteUrl(siteUrl, GUIDE_PATH),
       },
     ],
   };

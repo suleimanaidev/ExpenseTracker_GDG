@@ -57,7 +57,7 @@ const SummaryIcon = ({ children }) => (
 );
 
 export default function BillsPanel({ refreshKey = 0, onAddBill }) {
-  const { categories, currency, reload } = useData();
+  const { categories, currency, reload, invalidateInsight } = useData();
 
   const [bills, setBills] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -125,6 +125,7 @@ export default function BillsPanel({ refreshKey = 0, onAddBill }) {
    */
   async function handleSaved() {
     setEditBill(null);
+    invalidateInsight();
     await reload();
     await fetchBills();
   }
@@ -135,6 +136,9 @@ export default function BillsPanel({ refreshKey = 0, onAddBill }) {
       const data = await api.patch(`/api/bills/${bill.id}/status`, { status: nextStatus });
       if (data?.bill) {
         setBills((prev) => prev.map((b) => (b.id === bill.id ? data.bill : b)));
+        // The monthly analysis talks about unpaid invoices, so paying one must
+        // refresh it even though no expense row changed.
+        invalidateInsight();
       }
     } catch (err) {
       setRowError(err.message || 'Could not update the status.');
@@ -146,6 +150,7 @@ export default function BillsPanel({ refreshKey = 0, onAddBill }) {
     try {
       await api.delete(`/api/bills/${bill.id}`);
       setConfirmId(null);
+      invalidateInsight();
       await reload();
       // Stepping back avoids landing on an empty page after removing the last
       // row of the final page.

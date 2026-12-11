@@ -1,23 +1,72 @@
-export const CATEGORY_COLORS = ['#FFC93C', '#D9DADC', '#8A8D94'];
+/**
+ * Colours used by the donut, legends, transaction rows and category list.
+ * There must be enough distinct values for every category: with the old
+ * three-colour palette Food and Bills shared one colour, and Shopping, Drinks
+ * and Other shared another, so a pie with two of them looked like a single
+ * slice.
+ */
+export const CATEGORY_COLORS = [
+  '#FFC93C', // gold
+  '#4EA8DE', // blue
+  '#E07A5F', // clay
+  '#81B29A', // sage
+  '#9B5DE5', // violet
+  '#00A19B', // teal
+  '#F2CC8F', // sand
+  '#F15BB5', // rose
+  '#6C8CFF', // periwinkle
+  '#FF8A5B', // orange
+];
 
 export const DEFAULT_CATEGORIES = [
   { name: 'Food', color: CATEGORY_COLORS[0], icon: '🍕' },
   { name: 'Drinks & Milk', color: CATEGORY_COLORS[1], icon: '🥛' },
-  { name: 'Transport', color: CATEGORY_COLORS[2], icon: '🚗' },
-  { name: 'Bills', color: CATEGORY_COLORS[0], icon: '📄' },
-  { name: 'Shopping', color: CATEGORY_COLORS[1], icon: '🛍️' },
-  { name: 'Health', color: CATEGORY_COLORS[2], icon: '💊' },
-  { name: 'Other', color: CATEGORY_COLORS[1], icon: '📦' },
+  { name: 'Transport', color: CATEGORY_COLORS[3], icon: '🚗' },
+  { name: 'Bills', color: CATEGORY_COLORS[2], icon: '📄' },
+  { name: 'Shopping', color: CATEGORY_COLORS[4], icon: '🛍️' },
+  { name: 'Health', color: CATEGORY_COLORS[5], icon: '💊' },
+  { name: 'Other', color: CATEGORY_COLORS[7], icon: '📦' },
 ];
+
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 export function getCategoryColor(categories, name) {
   const category = categories.find((item) => item.name === name);
-  const storedColor = String(category?.color || '').toUpperCase();
-  if (CATEGORY_COLORS.includes(storedColor)) return storedColor;
+  const storedColor = String(category?.color || '').trim();
+  // Honour any real hex colour, including the distinct defaults the API seeds
+  // ('#E07A5F', '#4EA8DE', ...) and colours picked in Settings. Only a missing
+  // or malformed value falls back to the palette.
+  if (HEX_COLOR.test(storedColor)) return storedColor;
 
   const key = String(name || 'Other').toLowerCase();
   const hash = [...key].reduce((value, character) => value + character.charCodeAt(0), 0);
   return CATEGORY_COLORS[hash % CATEGORY_COLORS.length];
+}
+
+/** First palette colour not already taken, so a new category stays distinct. */
+export function getNextCategoryColor(categories = []) {
+  const used = new Set(
+    categories.map((category) => String(category?.color || '').toUpperCase()).filter(Boolean)
+  );
+  return CATEGORY_COLORS.find((color) => !used.has(color.toUpperCase())) || CATEGORY_COLORS[0];
+}
+
+/**
+ * Gives each visible slice its own colour. A stored colour is kept when it is
+ * unique; a duplicate takes the next free palette colour, so two categories can
+ * never merge visually in the donut.
+ */
+export function assignCategoryColors(items, categories = []) {
+  const usedColors = new Set();
+
+  return items.map((item) => {
+    let color = getCategoryColor(categories, item.name);
+    if (usedColors.has(color.toUpperCase())) {
+      color = CATEGORY_COLORS.find((option) => !usedColors.has(option.toUpperCase())) || color;
+    }
+    usedColors.add(color.toUpperCase());
+    return { ...item, color };
+  });
 }
 
 export function getCategoryIcon(name) {
@@ -207,7 +256,7 @@ export function getCategoryIcon(name) {
 }
 
 export function formatCurrency(amount, currency = 'PKR') {
-  const symbols = { PKR: 'PKR ', USD: '$', EUR: '€', GBP: '£', INR: '₹' };
+  const symbols = { PKR: 'PKR ', USD: '$' };
   const prefix = symbols[currency] || `${currency} `;
   const value = Number(amount) || 0;
   return prefix + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });

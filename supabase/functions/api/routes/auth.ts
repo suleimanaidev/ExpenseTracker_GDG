@@ -231,7 +231,7 @@ authRouter.put('/profile', requireAuth, async (c) => {
     .object({
       fullName: z.string().max(120).optional(),
       monthlyBudget: z.number().min(0).optional(),
-      currency: z.enum(['PKR', 'USD', 'EUR', 'GBP', 'INR']).optional(),
+      currency: z.enum(['PKR', 'USD']).optional(),
     })
     .safeParse(body);
   if (!parsed.success) return c.json({ error: 'Invalid profile update' }, 400);

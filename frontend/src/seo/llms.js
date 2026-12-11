@@ -2,10 +2,13 @@ import {
   AT_A_GLANCE,
   BILL_STEPS,
   DEFINITION,
+  EXPENSE_TRACKER_MEANING,
   FAQ,
   FEATURES,
+  GUIDE_FAQ,
   PUBLIC_PAGES,
   SITE,
+  TRACKING_STEPS,
   WHO_FOR,
   absoluteUrl,
 } from './content.js';
@@ -29,16 +32,22 @@ const pageLinks = (siteUrl) =>
     (page) => `- [${page.title}](${absoluteUrl(siteUrl, page.path)}): ${page.description}`
   ).join('\n');
 
-const faqBlocks = () => FAQ.map((item) => `### ${item.question}\n\n${item.answer}`).join('\n\n');
+const faqBlocks = (items = FAQ) =>
+  items.map((item) => `### ${item.question}\n\n${item.answer}`).join('\n\n');
 
 const stepList = () =>
   BILL_STEPS.map((step, index) => `${index + 1}. **${step.name}.** ${step.text}`).join('\n');
+
+const trackingList = () =>
+  TRACKING_STEPS.map((step, index) => `${index + 1}. **${step.name}.** ${step.text}`).join('\n');
 
 const contextLines = () =>
   [
     `- Country: ${SITE.country}`,
     `- Default currency: ${SITE.currency}`,
     `- Languages: English, Roman Urdu and Urdu`,
+    `- Cost: free, with no subscription or paid tier`,
+    `- Bank sync: none; expenses are entered or scanned, not imported from a bank`,
     `- Last updated: ${SITE.dateModified}`,
   ].join('\n');
 
@@ -80,6 +89,12 @@ ${bullets(FEATURES)}
 ## How to scan a bill
 
 ${stepList()}
+
+## How to track expenses in Pakistan
+
+${EXPENSE_TRACKER_MEANING}
+
+${trackingList()}
 
 ## Frequently asked questions
 
@@ -127,6 +142,18 @@ ${bullets(FEATURES)}
 ${stepList()}
 
 Nothing is saved until the review screen is confirmed, and duplicate protection stops the same invoice from creating a second bill or expense. Files that are not bills are rejected with an explanation.
+
+## How to track expenses in Pakistan
+
+${EXPENSE_TRACKER_MEANING}
+
+${trackingList()}
+
+Ledger is compared with a spreadsheet in one place: the spreadsheet is flexible but you build and maintain the formulas, while Ledger adds the expense, the scanned bill, the monthly budget and the AI answers in one account. Neither connects to a bank.
+
+## Questions about tracking expenses
+
+${faqBlocks(GUIDE_FAQ)}
 
 ## Bills, budgets and analytics
 

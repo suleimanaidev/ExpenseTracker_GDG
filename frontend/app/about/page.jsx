@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import StructuredData from '../structured-data';
+import GlanceTable from '../../src/components/GlanceTable';
 import {
   AT_A_GLANCE,
   BILL_STEPS,
@@ -15,17 +16,18 @@ import '../../src/styles/landing.css';
 
 const siteUrl = resolveSiteUrl();
 const privacy = FAQ.find((item) => item.id === 'privacy');
+const aboutPage = PUBLIC_PAGES.find((item) => item.path === '/about');
 
 export const metadata = {
   title: 'About Ledger | Expense Tracker for Pakistan',
-  description: PUBLIC_PAGES[1].description,
+  description: aboutPage.description,
   keywords: SITE.keywords,
   ...(siteUrl ? { alternates: { canonical: '/about' } } : {}),
   openGraph: {
     type: 'article',
     siteName: SITE.name,
     title: 'About Ledger',
-    description: PUBLIC_PAGES[1].description,
+    description: aboutPage.description,
     ...(siteUrl
       ? {
           url: '/about',
@@ -36,7 +38,7 @@ export const metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'About Ledger',
-    description: PUBLIC_PAGES[1].description,
+    description: aboutPage.description,
     ...(siteUrl ? { images: [SITE.image] } : {}),
   },
 };
@@ -113,14 +115,7 @@ export default function AboutPage() {
 
               <div>
                 <h2>At a glance</h2>
-                <dl className="fin-glance">
-                  {AT_A_GLANCE.map((item) => (
-                    <div key={item.label}>
-                      <dt>{item.label}</dt>
-                      <dd>{item.value}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <GlanceTable items={AT_A_GLANCE} caption="What Ledger supports" />
               </div>
 
               <div>
@@ -138,6 +133,9 @@ export default function AboutPage() {
                 </Link>
                 <Link className="fin-button" href="/">
                   See how Ledger works
+                </Link>
+                <Link className="fin-button" href="/how-to-track-expenses-in-pakistan">
+                  How to track expenses
                 </Link>
               </div>
             </div>

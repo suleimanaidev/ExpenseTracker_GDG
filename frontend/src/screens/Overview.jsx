@@ -3,6 +3,7 @@ import { formatCurrency } from '../lib/categories';
 import InsightText from '../components/InsightText';
 import SummaryCard from '../components/SummaryCard';
 import BudgetProgress from '../components/BudgetProgress';
+import BillsOverviewCard from '../components/BillsOverviewCard';
 import LineChart from '../components/LineChart';
 import DonutChart from '../components/DonutChart';
 import PageSkeleton from '../components/PageSkeleton';
@@ -24,6 +25,7 @@ export default function OverviewPage() {
     insight,
     insightLoading,
     insightError,
+    insightStale,
     generateInsight,
     safeToSpendToday,
   } = useData();
@@ -161,6 +163,9 @@ export default function OverviewPage() {
       {/* Budget Progress */}
       <BudgetProgress spent={totalSpent} budget={budget} currency={currency} />
 
+      {/* Bills: outstanding totals and the next due dates */}
+      <BillsOverviewCard />
+
       {/* Daily Spending Allowance Banner */}
       <div
         className="card"
@@ -233,6 +238,12 @@ export default function OverviewPage() {
           )}
         </button>
       </div>
+
+      {insight && (insightStale || insightLoading) && (
+        <p className="insight-refreshing" role="status">
+          Updating the analysis with your latest expenses and invoices…
+        </p>
+      )}
 
       {insightError && (
         <div className="insight-error" style={{ marginTop: '0.75rem' }}>

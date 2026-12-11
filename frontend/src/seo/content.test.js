@@ -3,6 +3,8 @@ import {
   AT_A_GLANCE,
   DEFINITION,
   FAQ,
+  GUIDE_FAQ,
+  GUIDE_PATH,
   PUBLIC_PAGES,
   SITE,
   WHO_FOR,
@@ -10,9 +12,13 @@ import {
   aboutBreadcrumbJsonLd,
   aboutPageJsonLd,
   faqJsonLd,
+  guideBreadcrumbJsonLd,
+  guideFaqJsonLd,
+  guidePageJsonLd,
   howToJsonLd,
   resolveSiteUrl,
   siteJsonLd,
+  trackingHowToJsonLd,
   webPageJsonLd,
 } from './content';
 
@@ -34,13 +40,15 @@ describe('SEO content', () => {
     });
   });
 
-  it('lists the home page and the about page as public', () => {
+  it('lists the home page, about page and tracking guide as public', () => {
     const paths = PUBLIC_PAGES.map((page) => page.path);
     expect(paths).toContain('/');
     expect(paths).toContain('/about');
+    expect(paths).toContain(GUIDE_PATH);
     PUBLIC_PAGES.forEach((page) => {
       expect(page.title.length).toBeGreaterThan(0);
       expect(page.description.length).toBeGreaterThan(20);
+      expect(page.description.length).toBeLessThan(180);
     });
   });
 
@@ -138,6 +146,36 @@ describe('SEO content', () => {
     expect(pakistanQuestions).toContain('Is Ledger available in Pakistan?');
     expect(pakistanQuestions).toContain('Does Ledger support Pakistani bills and PKR amounts?');
     expect(FAQ.find((item) => item.id === 'utility-bill-checker').answer).toMatch(/not an online/i);
+  });
+
+  it('builds the guide schema from the same questions the guide renders', () => {
+    expect(GUIDE_FAQ.length).toBeGreaterThanOrEqual(3);
+    GUIDE_FAQ.forEach((item) => {
+      expect(FAQ.find((faq) => faq.id === item.id)).toBe(item);
+    });
+
+    const article = guidePageJsonLd('https://ledger.app');
+    expect(article['@type']).toBe('Article');
+    expect(article.url).toBe('https://ledger.app/how-to-track-expenses-in-pakistan');
+    expect(article.speakable.cssSelector).toContain('#guide-answer');
+
+    const faq = guideFaqJsonLd('https://ledger.app');
+    expect(faq['@id']).toBe('https://ledger.app/how-to-track-expenses-in-pakistan#faq');
+    expect(faq.mainEntity).toHaveLength(GUIDE_FAQ.length);
+
+    const howTo = trackingHowToJsonLd('https://ledger.app');
+    expect(howTo['@type']).toBe('HowTo');
+    expect(howTo.step).toHaveLength(3);
+
+    const breadcrumb = guideBreadcrumbJsonLd('https://ledger.app');
+    expect(breadcrumb.itemListElement[1].item).toBe(article.url);
+    expect(guideBreadcrumbJsonLd('')).toBeNull();
+  });
+
+  it('links the home page to the FAQ block it renders', () => {
+    const page = webPageJsonLd('https://ledger.app');
+    expect(page.mainEntity).toEqual({ '@id': 'https://ledger.app#faq' });
+    expect(faqJsonLd('https://ledger.app')['@id']).toBe('https://ledger.app#faq');
   });
 
   it('marks answer-first blocks as speakable for AEO', () => {

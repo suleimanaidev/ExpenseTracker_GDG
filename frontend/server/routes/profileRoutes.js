@@ -17,7 +17,7 @@ const updateProfileSchema = {
     full_name: z.string().max(100).optional(),
     monthlyBudget: z.number().min(0).optional(),
     monthly_budget: z.number().min(0).optional(),
-    currency: z.enum(['PKR', 'USD', 'EUR', 'GBP', 'INR']).optional(),
+    currency: z.enum(['PKR', 'USD']).optional(),
   }),
 };
 

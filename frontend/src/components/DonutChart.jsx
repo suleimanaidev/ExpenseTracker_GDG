@@ -9,6 +9,7 @@ const readTheme = () =>
 export default function DonutChart({ data, currency = 'PKR', size = 200 }) {
   const canvasRef = useRef(null);
   const [theme, setTheme] = useState(readTheme);
+  const total = (data || []).reduce((sum, item) => sum + item.value, 0);
 
   // Redraw when the theme is toggled, otherwise the centre label keeps the old colour.
   useEffect(() => {
@@ -33,14 +34,18 @@ export default function DonutChart({ data, currency = 'PKR', size = 200 }) {
       cy = size / 2;
     const outerR = size * 0.44,
       innerR = size * 0.27;
-    const gap = 0.03;
-    const total = data.reduce((s, d) => s + d.value, 0);
+    const gap = data.length > 1 ? 0.03 : 0;
+    const totalValue = data.reduce((s, d) => s + d.value, 0);
 
     ctx.clearRect(0, 0, size, size);
 
     let startAngle = -Math.PI / 2;
     data.forEach((d) => {
-      const sweep = (d.value / total) * (2 * Math.PI) - (data.length > 1 ? gap : 0);
+      const fullSweep = (d.value / (totalValue || 1)) * (2 * Math.PI);
+      // Never let the visual gap eat a whole tiny slice. A negative sweep made
+      // canvas.arc draw almost the full circle, so one small category painted
+      // over every other slice.
+      const sweep = Math.max(fullSweep - gap, Math.min(fullSweep, 0.004));
       const endAngle = startAngle + sweep;
       ctx.beginPath();
       ctx.arc(cx, cy, outerR, startAngle, endAngle);
@@ -48,7 +53,7 @@ export default function DonutChart({ data, currency = 'PKR', size = 200 }) {
       ctx.closePath();
       ctx.fillStyle = d.color;
       ctx.fill();
-      startAngle = endAngle + gap;
+      startAngle += fullSweep;
     });
 
     // Center. Canvas text cannot use CSS variables directly, so the theme colours
@@ -61,25 +66,42 @@ export default function DonutChart({ data, currency = 'PKR', size = 200 }) {
     ctx.fillText('Total', cx, cy - size * 0.04);
     ctx.fillStyle = styles.getPropertyValue('--text-primary').trim() || '#1C1D21';
     ctx.font = `600 ${size * 0.065}px Fraunces, serif`;
-    ctx.fillText(formatCurrency(total, currency), cx, cy + size * 0.05);
+    ctx.fillText(formatCurrency(totalValue, currency), cx, cy + size * 0.05);
   }, [data, size, currency, theme]);
 
+  const summary =
+    data && data.length > 0
+      ? `Spending by category: ${data
+          .map((d) => {
+            const share = total > 0 ? Math.round((d.value / total) * 100) : 0;
+            return `${d.name} ${formatCurrency(d.value, currency)} (${share}%)`;
+          })
+          .join(', ')}`
+      : 'No spending by category';
+
   return (
-    <div className="donut-chart-wrap">
+    <div className="donut-chart-wrap" role="img" aria-label={summary}>
       <div className="donut-canvas-container" style={{ width: size, height: size }}>
-        <canvas ref={canvasRef} style={{ width: size, height: size }} />
+        <canvas ref={canvasRef} style={{ width: size, height: size }} aria-hidden="true" />
       </div>
       {data && data.length > 0 && (
         <div className="donut-legend">
-          {data.map((d) => (
-            <div key={d.name} className="legend-row">
-              <div className="legend-left">
-                <span className="legend-dot" style={{ backgroundColor: d.color }} />
-                <span className="legend-name">{d.name}</span>
+          {data.map((d) => {
+            const share = total > 0 ? (d.value / total) * 100 : 0;
+            const shareLabel = share >= 10 ? Math.round(share) : share.toFixed(1);
+            return (
+              <div key={d.name} className="legend-row">
+                <div className="legend-left">
+                  <span className="legend-dot" style={{ backgroundColor: d.color }} />
+                  <span className="legend-name">{d.name}</span>
+                </div>
+                <span className="legend-value num">
+                  {formatCurrency(d.value, currency)}
+                  <span className="legend-share">{shareLabel}%</span>
+                </span>
               </div>
-              <span className="legend-value num">{formatCurrency(d.value, currency)}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

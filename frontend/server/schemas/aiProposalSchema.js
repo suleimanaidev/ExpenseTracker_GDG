@@ -48,7 +48,7 @@ export const billProposalSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => (value ? resolveRelativeDate(value) : null)),
-  currency: z.enum(['PKR', 'USD', 'EUR', 'GBP', 'INR']).default('PKR'),
+  currency: z.enum(['PKR', 'USD']).default('PKR'),
   items: z.array(billItem).max(200).default([]),
   subtotal: z.number().nonnegative().nullable().optional(),
   tax: z.number().nonnegative().default(0),

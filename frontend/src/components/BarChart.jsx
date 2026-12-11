@@ -122,7 +122,7 @@ export default function BarChart({ data, categories, currency = 'PKR', height = 
       ctx.fillStyle = isLatest ? accent : tickColor;
       ctx.textBaseline = 'bottom';
       ctx.font = '10px Inter, sans-serif';
-      const symbols = { PKR: 'PKR ', USD: '$', EUR: '€', GBP: '£', INR: '₹' };
+      const symbols = { PKR: 'PKR ', USD: '$' };
       const prefix = symbols[currency] || currency + ' ';
       ctx.fillText(
         d.total >= 1000 ? prefix + Math.round(d.total / 1000) + 'k' : prefix + d.total,

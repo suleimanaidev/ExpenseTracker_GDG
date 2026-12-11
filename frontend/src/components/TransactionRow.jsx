@@ -2,9 +2,14 @@ import { formatCurrency, getCategoryColor } from '../lib/categories';
 
 export default function TransactionRow({ entry, categories, currency, onDelete, onEdit }) {
   const color = getCategoryColor(categories, entry.category);
-  const dateStr = new Date(entry.date || entry.timestamp).toLocaleDateString('en-GB', {
+  const when = new Date(entry.date || entry.timestamp);
+  // A year-old bill looks identical to a bill from yesterday when the year is
+  // hidden, which makes a past-month entry look like it was left out of the
+  // overview. Show the year whenever it is not the current one.
+  const dateStr = when.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
+    ...(when.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
   });
 
   return (

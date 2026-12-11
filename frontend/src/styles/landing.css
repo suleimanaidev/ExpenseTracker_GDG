@@ -428,45 +428,134 @@
   font-size: 13px;
 }
 
-.fin-landing .fin-glance {
+/* One clear door into the informational guide, styled as a small panel rather
+   than a sentence with a link buried inside it. */
+.fin-landing .fin-guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 12px 16px;
+  border: 1px solid var(--fin-line);
+  border-radius: 10px;
+  background: var(--fin-surface);
+  color: var(--fin-ink);
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.fin-landing .fin-guide-link:hover {
+  border-color: var(--fin-gold);
+  background: var(--fin-raised);
+  transform: translateY(-1px);
+}
+
+.fin-landing .fin-guide-link-copy {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  margin: 0;
+  gap: 2px;
+}
+
+.fin-landing .fin-guide-link-copy strong {
+  color: var(--fin-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.fin-landing .fin-guide-link-copy span {
+  color: var(--fin-muted);
+  font-size: 13px;
+}
+
+.fin-landing .fin-guide-link svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--fin-gold);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+
+.fin-landing .fin-guide-link:hover svg {
+  transform: translateX(3px);
+}
+
+/* Complete facts table: label column, value column, hoverable rows. */
+.fin-landing .fin-table-wrap {
   overflow: hidden;
   border: 1px solid var(--fin-line);
   border-radius: 14px;
-  background: var(--fin-line);
-}
-
-.fin-landing .fin-glance > div {
-  padding: 18px 20px;
   background: var(--fin-surface);
 }
 
-.fin-landing .fin-glance > div:last-child {
-  grid-column: 1 / -1;
+.fin-landing .fin-facts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
 }
 
-.fin-landing .fin-glance dt {
+.fin-landing .fin-facts-table caption {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--fin-line);
+  background: var(--fin-raised);
   color: var(--fin-soft);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  text-align: left;
   text-transform: uppercase;
 }
 
-.fin-landing .fin-glance dd {
-  margin: 6px 0 0;
-  color: var(--fin-ink);
-  font-size: 14px;
+.fin-landing .fin-facts-table thead th {
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--fin-line);
+  color: var(--fin-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.fin-landing .fin-facts-table tbody th,
+.fin-landing .fin-facts-table tbody td {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--fin-line);
+  text-align: left;
+  vertical-align: top;
   line-height: 1.55;
+  transition: background-color 0.15s ease;
+}
+
+.fin-landing .fin-facts-table tbody tr:last-child th,
+.fin-landing .fin-facts-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.fin-landing .fin-facts-table tbody th {
+  width: 34%;
+  color: var(--fin-ink);
+  font-weight: 500;
+}
+
+.fin-landing .fin-facts-table tbody td {
+  color: var(--fin-muted);
+}
+
+.fin-landing .fin-facts-table tbody tr:hover th,
+.fin-landing .fin-facts-table tbody tr:hover td {
+  background: var(--fin-raised);
 }
 
 /* Features retain the existing promises, but the grid has a deliberate rhythm. */
 .fin-landing .fin-section,
 .fin-landing .fin-security {
-  padding-block: clamp(72px, 8vw, 112px);
+  padding-block: clamp(40px, 4vw, 60px);
   background: var(--fin-bg);
   color: var(--fin-ink);
 }
@@ -475,8 +564,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 0.7fr);
   align-items: end;
-  gap: 40px;
-  margin-bottom: 40px;
+  gap: 32px;
+  margin-bottom: 32px;
 }
 
 .fin-landing .fin-section-heading h2,
@@ -583,7 +672,7 @@
 
 /* The receipt-to-expense preview is the second product moment, not decoration. */
 .fin-landing .fin-bills {
-  padding-block: 64px;
+  padding-block: clamp(40px, 4vw, 56px);
   background: #34363d;
 }
 
@@ -712,7 +801,7 @@
 }
 
 .fin-landing .fin-security {
-  padding-block: 72px;
+  padding-block: clamp(40px, 4vw, 60px);
 }
 
 .fin-landing .fin-security-card {
@@ -742,6 +831,42 @@
 
 .fin-landing .fin-lock svg {
   stroke: var(--fin-green);
+}
+
+.fin-landing .fin-security-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fin-landing .fin-security-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  color: var(--fin-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.fin-landing .fin-security-list li::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--fin-gold);
+}
+
+.fin-landing .fin-security-list strong {
+  grid-column: 2;
+  color: var(--fin-ink);
+  font-weight: 500;
+}
+
+.fin-landing .fin-security-list span {
+  grid-column: 2;
 }
 
 .fin-landing .fin-faq {
@@ -805,7 +930,7 @@
 }
 
 .fin-landing .fin-cta {
-  padding-block: 36px 72px;
+  padding-block: 28px 56px;
   background: var(--fin-surface);
   color: #d9dadc;
 }
@@ -1156,12 +1281,12 @@
 
   .fin-landing .fin-section,
   .fin-landing .fin-security {
-    padding-block: 64px;
+    padding-block: 40px;
   }
 
   .fin-landing .fin-section-heading {
     display: block;
-    margin-bottom: 28px;
+    margin-bottom: 24px;
   }
 
   .fin-landing .fin-section-heading h2,
@@ -1195,7 +1320,7 @@
   }
 
   .fin-landing .fin-bills {
-    padding-block: 48px;
+    padding-block: 36px;
   }
 
   .fin-landing .fin-bills-grid {
@@ -1260,12 +1385,41 @@
     gap: 10px;
   }
 
-  .fin-landing .fin-glance {
-    grid-template-columns: 1fr;
+  /* Stack the facts table so no row needs horizontal scrolling on a phone. */
+  .fin-landing .fin-facts-table thead {
+    display: none;
   }
 
-  .fin-landing .fin-glance > div:last-child {
-    grid-column: auto;
+  .fin-landing .fin-facts-table,
+  .fin-landing .fin-facts-table tbody,
+  .fin-landing .fin-facts-table tr,
+  .fin-landing .fin-facts-table th,
+  .fin-landing .fin-facts-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .fin-landing .fin-facts-table tbody tr {
+    border-bottom: 1px solid var(--fin-line);
+  }
+
+  .fin-landing .fin-facts-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .fin-landing .fin-facts-table tbody th {
+    padding: 14px 18px 2px;
+    border-bottom: 0;
+    color: var(--fin-soft);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .fin-landing .fin-facts-table tbody td {
+    padding: 0 18px 14px;
+    border-bottom: 0;
   }
 }
 
@@ -1327,7 +1481,7 @@
   font-weight: 500;
 }
 
-.fin-landing .fin-about-body .fin-glance {
+.fin-landing .fin-about-body .fin-table-wrap {
   margin-top: 4px;
 }
 
@@ -1335,6 +1489,54 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+/* The guide's answer-first comparison table: readable on desktop, scrollable on phones. */
+.fin-landing .fin-compare-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--fin-line);
+  border-radius: 14px;
+  background: var(--fin-surface);
+}
+
+.fin-landing .fin-compare {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.fin-landing .fin-compare th,
+.fin-landing .fin-compare td {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--fin-line);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.55;
+}
+
+.fin-landing .fin-compare thead th {
+  color: var(--fin-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--fin-raised);
+}
+
+.fin-landing .fin-compare tbody th {
+  color: var(--fin-ink);
+  font-weight: 500;
+}
+
+.fin-landing .fin-compare tbody td {
+  color: var(--fin-muted);
+}
+
+.fin-landing .fin-compare tbody tr:last-child th,
+.fin-landing .fin-compare tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 @media (max-width: 640px) {

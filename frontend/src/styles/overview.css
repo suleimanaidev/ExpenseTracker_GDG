@@ -1,0 +1,182 @@
+/* Overview dashboard additions: the bills summary that sits under the budget bar. */
+.bills-overview {
+  margin-top: 1rem;
+}
+
+.bills-overview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.bills-overview-head .card-title {
+  margin-bottom: 0.35rem;
+}
+
+.bills-overview-head p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.bills-overview-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--border);
+}
+
+.bills-overview-stats > div {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.85rem 1rem;
+  background: var(--bg-card);
+}
+
+.bills-overview-stats span {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bills-overview-stats strong {
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.bills-overview-stats strong.is-overdue {
+  color: var(--yellow);
+}
+
+.bills-overview-stats small {
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.bills-overview-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* [kind] [category + vendor] [due] [amount] */
+.bills-overview-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.bills-overview-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.bills-overview-list li:last-child {
+  padding-bottom: 0;
+}
+
+.bills-overview-kind {
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bills-overview-kind--invoice {
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+.bills-overview-bill {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.bills-overview-bill strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bills-overview-bill span {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bills-overview-due {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bills-overview-due--soon,
+.bills-overview-due--overdue {
+  color: var(--yellow);
+}
+
+.bills-overview-due--overdue {
+  font-weight: 600;
+}
+
+.bills-overview-due--paid {
+  color: var(--text-dim);
+}
+
+.bills-overview-amount {
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bills-overview .tx-empty a {
+  color: var(--yellow);
+}
+
+@media (max-width: 720px) {
+  .bills-overview-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .bills-overview-head {
+    flex-direction: column;
+  }
+
+  .bills-overview-list li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: flex-start;
+  }
+
+  .bills-overview-due {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+}

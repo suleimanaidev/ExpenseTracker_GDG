@@ -9,7 +9,13 @@ import {
   useMemo,
   useRef,
 } from 'react';
-import { DEFAULT_CATEGORIES, uid, getCategoryColor, getCategoryIcon } from './categories';
+import {
+  DEFAULT_CATEGORIES,
+  assignCategoryColors,
+  uid,
+  getCategoryColor,
+  getCategoryIcon,
+} from './categories';
 import { todayLocal } from './dates';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
@@ -531,15 +537,19 @@ export function DataProvider({ children }) {
     monthEntries.forEach((e) => {
       map[e.category] = (map[e.category] || 0) + e.amount;
     });
-    return categories
+
+    const items = categories
       .map((c) => ({
         name: c.name,
         value: map[c.name] || 0,
-        color: getCategoryColor(categories, c.name),
         icon: c.icon,
       }))
       .filter((c) => c.value > 0)
       .sort((a, b) => b.value - a.value);
+
+    // Two categories must never share a slice colour: a pie where Shopping and
+    // a custom "Tech" both render grey looks like one category.
+    return assignCategoryColors(items, categories);
   }, [monthEntries, categories]);
 
   const topCategory = byCategory.length > 0 ? byCategory[0] : null;
@@ -550,7 +560,18 @@ export function DataProvider({ children }) {
 
   const dailySpending = useMemo(() => {
     const map = {};
-    for (let d = 1; d <= daysInMonth; d++) {
+
+    // Only plot days that have happened (plus any future-dated expense inside
+    // the month). Filling the rest of the month with zeros made the trend line
+    // dive to the floor after today and look broken.
+    const lastEntryDay = monthEntries.reduce((last, e) => {
+      const date = String(e.date || e.timestamp || '').slice(0, 10);
+      const day = Number(date.slice(8, 10));
+      return Number.isFinite(day) && day > last ? day : last;
+    }, dayOfMonth);
+    const lastDay = Math.min(daysInMonth, Math.max(dayOfMonth, lastEntryDay));
+
+    for (let d = 1; d <= lastDay; d++) {
       const key = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       map[key] = 0;
     }
@@ -559,7 +580,7 @@ export function DataProvider({ children }) {
       if (map[dateStr] !== undefined) map[dateStr] += e.amount;
     });
     return Object.entries(map).map(([date, amount]) => ({ date, amount }));
-  }, [monthEntries, daysInMonth, currentMonth, currentYear]);
+  }, [monthEntries, daysInMonth, currentMonth, currentYear, dayOfMonth]);
 
   const weekdaySpending = useMemo(() => {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -611,6 +632,15 @@ export function DataProvider({ children }) {
   }, [budget, currency, monthEntries, totalSpent]);
 
   const insightStale = Boolean(insight) && insightSignature !== analysisSignature;
+
+  // Bills live in the bills panel, not in this provider, but the analysis quotes
+  // them (unpaid invoices, due dates, amounts). Marking an invoice paid or
+  // editing its vendor/date does not change any expense row, so the signature
+  // above would stay the same and the old recommendation would survive. Clearing
+  // the signature forces the saved analysis to regenerate from fresh bill data.
+  const invalidateInsight = useCallback(() => {
+    setInsightSignature(null);
+  }, []);
 
   // ─── AI: spending analysis + chat ───
   // Both live here, not in the Insights page, so switching routes mid-request
@@ -888,6 +918,7 @@ export function DataProvider({ children }) {
     setInsightError,
     insightStale,
     generateInsight,
+    invalidateInsight,
     // Actions
     addEntry,
     updateEntry,

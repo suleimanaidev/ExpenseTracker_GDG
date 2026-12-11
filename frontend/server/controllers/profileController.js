@@ -28,7 +28,7 @@ export const updateProfile = async (req, res, next) => {
       if (!isNaN(b) && b >= 0) user.monthlyBudget = b;
     }
     if (currency !== undefined) {
-      const allowedCurrencies = ['PKR', 'USD', 'EUR', 'GBP', 'INR'];
+      const allowedCurrencies = ['PKR', 'USD'];
       if (allowedCurrencies.includes(currency)) {
         user.currency = currency;
       }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useData } from '../lib/DataContext';
 import { useAuth } from '../lib/AuthContext';
-import { DEFAULT_CATEGORIES } from '../lib/categories';
+import { DEFAULT_CATEGORIES, getNextCategoryColor } from '../lib/categories';
 import ThemeToggleMouse from '../components/ThemeToggleMouse';
 import { useToast } from '../lib/ToastContext';
 import PageSkeleton from '../components/PageSkeleton';
@@ -82,7 +82,7 @@ export default function SettingsPage() {
   const [newCatIcon, setNewCatIcon] = useState('📌');
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [iconSearch, setIconSearch] = useState('');
-  const [newCatColor, setNewCatColor] = useState('#FFC93C');
+  const [newCatColor, setNewCatColor] = useState(() => getNextCategoryColor(categories));
   const iconPickerRef = useRef(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [budgetSaved, setBudgetSaved] = useState(false);
@@ -135,6 +135,7 @@ export default function SettingsPage() {
       notify('Category added.');
       setNewCatName('');
       setNewCatIcon('📌');
+      setNewCatColor(getNextCategoryColor([...categories, { color: newCatColor }]));
       setIconSearch('');
       setShowIconPicker(false);
     } catch (err) {
@@ -403,10 +404,7 @@ export default function SettingsPage() {
           style={{ maxWidth: '200px' }}
         >
           <option value="PKR">PKR — Pakistani Rupee</option>
-          <option value="INR">₹ — Indian Rupee</option>
           <option value="USD">$ — US Dollar</option>
-          <option value="EUR">€ — Euro</option>
-          <option value="GBP">£ — British Pound</option>
         </select>
       </div>
 

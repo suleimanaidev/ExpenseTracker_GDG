@@ -67,10 +67,10 @@ LANGUAGES AND LOCAL FORMATS — the document may be English, Urdu, or Roman Urdu
 - Dates may be DD/MM/YYYY, DD-MM-YYYY, or written out ("12th March 2024"). Pakistani convention is DAY-FIRST: read 05/03/2024 as 5 March 2024, never 3 May. Normalize every date to YYYY-MM-DD.
 - Amounts on Pakistani bills are plain rupees: "12,480" means 12,480 rupees. Never divide by 1000 and never read it as 12.48.
 
-CURRENCY — decide it on every document, and return one of PKR, USD, EUR, GBP, INR:
-1. A printed symbol or code decides it: "$", "US$" or "USD" is USD (a bare "$" counts); "€" or "EUR" is EUR; "£" or "GBP" is GBP; "₹" or "INR" is INR; "Rs", "Rs.", "₨" or "PKR" is PKR. A bare "Rs" on an Indian document (GSTIN, an Indian address, +91 phone) is INR.
-2. If no symbol or code is printed, infer it from the document and say so in "warnings" (for example "Currency not printed; inferred USD from the US address"). Clues: the country, city or address; phone prefix (+92 PKR, +1 USD, +44 GBP, +91 INR, euro-area codes EUR); tax names (FBR, NTN, GST with a Pakistani address: PKR; sales tax with a US state: USD; VAT with a UK address: GBP; GSTIN: INR); the language and the shop or utility name.
-3. If the document clearly uses a currency outside that list (for example AED or CAD), omit "currency" and name it in "warnings". Never guess a currency from the size of the numbers.
+CURRENCY — decide it on every document, and return one of PKR or USD:
+1. A printed symbol or code decides it: "$", "US$" or "USD" is USD (a bare "$" counts); "Rs", "Rs.", "₨", "روپے" or "PKR" is PKR.
+2. If no symbol or code is printed, infer it from the document and say so in "warnings" (for example "Currency not printed; inferred PKR from the Pakistani address"). Clues: the country, city or address; phone prefix (+92 PKR, +1 USD); tax names (FBR, NTN, GST with a Pakistani address: PKR; sales tax with a US state: USD); the language and the shop or utility name.
+3. If the document clearly uses a currency outside this list (for example AED, CAD, EUR, GBP or INR), omit "currency" and name it in "warnings". Never guess a currency from the size of the numbers.
 
 CATEGORY SELECTION:
 Choose "suggestedCategory" by copying EXACTLY one name from this list of the user's own categories:
@@ -252,7 +252,7 @@ const attemptScan = async ({ apiKey, buffer, mimeType, prompt }) => {
  * @param {Array<{name:string}|string>} params.categories The user's categories.
  * @returns {Promise<{ok:true,data:object}|{ok:false,code:string,error:string,attempts?:number}>}
  */
-const scanWithGemini = async ({ buffer, mimeType, categories = [] }) => {
+const scanWithGemini = async ({ buffer, mimeType, categories = [], prompt }) => {
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
@@ -264,12 +264,14 @@ const scanWithGemini = async ({ buffer, mimeType, categories = [] }) => {
     };
   }
 
-  const prompt = buildPrompt(buildCategoryList(categories));
+  // The prompt is identical for every retry of this scan; when the caller
+  // builds it (scanBillWithGemini) it is reused instead of rebuilt.
+  const finalPrompt = prompt ?? buildPrompt(buildCategoryList(categories));
 
   let last = null;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    last = await attemptScan({ apiKey, buffer, mimeType, prompt });
+    last = await attemptScan({ apiKey, buffer, mimeType, prompt: finalPrompt });
 
     if (last.ok) return last;
     if (!last.retryable) return { ...last, attempts: attempt };
@@ -288,12 +290,12 @@ const scanWithGemini = async ({ buffer, mimeType, categories = [] }) => {
 };
 
 /** Reads a bill with a non-Gemini provider and shapes the outcome like a Gemini scan. */
-const scanWithProvider = async (name, { buffer, mimeType, categories }) => {
+const scanWithProvider = async (name, { buffer, mimeType, categories, prompt }) => {
   try {
     const request = {
       buffer,
       mimeType,
-      prompt: buildPrompt(buildCategoryList(categories)),
+      prompt: prompt ?? buildPrompt(buildCategoryList(categories)),
       schema: GEMINI_BILL_RESPONSE_SCHEMA,
     };
     const parsed = await compatScanBill(name, request);
@@ -329,15 +331,24 @@ const scanWithProvider = async (name, { buffer, mimeType, categories }) => {
  */
 export const scanBillWithGemini = async (params) => {
   const chain = configuredProviders();
-  if (chain.length === 0) return scanWithGemini(params);
+  // Build the extraction prompt once per scan and hand it to every attempt
+  // and provider: it depends only on the user's category list, never on the
+  // file, so rebuilding it per attempt was pure overhead.
+  const withPrompt = {
+    ...params,
+    prompt: buildPrompt(buildCategoryList(params.categories ?? [])),
+  };
+  if (chain.length === 0) return scanWithGemini(withPrompt);
 
   let firstFailure = null;
   for (const name of chain) {
-    if (name !== 'gemini' && !canReadMime(name, params.mimeType)) continue;
+    if (name !== 'gemini' && !canReadMime(name, withPrompt.mimeType)) continue;
 
     if (name !== 'gemini') console.warn(`[billScan] trying ${name}`);
     const result =
-      name === 'gemini' ? await scanWithGemini(params) : await scanWithProvider(name, params);
+      name === 'gemini'
+        ? await scanWithGemini(withPrompt)
+        : await scanWithProvider(name, withPrompt);
 
     if (result.ok || result.rejected) return result;
     firstFailure ??= result;

@@ -30,6 +30,7 @@ export default function InsightsPage() {
     categories,
     addEntry,
     reload,
+    invalidateInsight,
   } = useData();
   const { notify } = useToast();
   const [chatInput, setChatInput] = useState('');
@@ -42,6 +43,7 @@ export default function InsightsPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [voiceLang, setVoiceLang] = useState('en-IN');
   const [speaking, setSpeaking] = useState(false);
+  const [savingProposal, setSavingProposal] = useState(null);
 
   useEffect(() => {
     try {
@@ -319,6 +321,7 @@ export default function InsightsPage() {
     }
   }
   async function confirmProposal(proposal, messageIndex) {
+    setSavingProposal(messageIndex);
     try {
       const payload = {
         vendor: proposal.data.vendor,
@@ -350,6 +353,7 @@ export default function InsightsPage() {
         )
       );
       await reload();
+      invalidateInsight();
     } catch (err) {
       notify(
         err.status === 409
@@ -357,6 +361,8 @@ export default function InsightsPage() {
           : err.message || 'Could not save this bill.',
         'error'
       );
+    } finally {
+      setSavingProposal(null);
     }
   }
 
@@ -504,6 +510,7 @@ export default function InsightsPage() {
                       <ProposalCard
                         proposal={msg.proposal}
                         categories={categories}
+                        saving={savingProposal === idx}
                         onConfirm={(nextProposal) => confirmProposal(nextProposal, idx)}
                         onCancel={() =>
                           setMessages((prev) =>
@@ -576,8 +583,8 @@ export default function InsightsPage() {
             <div className="chat-listening" role="status">
               <span className="chat-listening-dot" aria-hidden="true" />
               <span>
-                Listening in {voiceLang === 'en-IN' ? 'English' : 'Urdu'}… keep talking, tap Stop
-                to send.
+                Listening in {voiceLang === 'en-IN' ? 'English' : 'Urdu'}… keep talking, tap Stop to
+                send.
               </span>
               <button type="button" className="chat-listening-link" onClick={switchVoiceLang}>
                 {voiceLang === 'en-IN' ? 'Switch to اردو' : 'Switch to English'}
@@ -726,7 +733,7 @@ export default function InsightsPage() {
   );
 }
 
-function ProposalCard({ proposal, categories, onConfirm, onCancel }) {
+function ProposalCard({ proposal, categories, onConfirm, onCancel, saving = false }) {
   const [data, setData] = useState(proposal.data);
   const updateBill = (field, value) =>
     setData((prev) => ({
@@ -825,7 +832,7 @@ function ProposalCard({ proposal, categories, onConfirm, onCancel }) {
             onChange={(e) => updateBill('currency', e.target.value)}
             aria-label="Currency"
           >
-            {['PKR', 'USD', 'EUR', 'GBP', 'INR'].map((code) => (
+            {['PKR', 'USD'].map((code) => (
               <option key={code} value={code}>
                 {code}
               </option>
@@ -932,8 +939,10 @@ function ProposalCard({ proposal, categories, onConfirm, onCancel }) {
           type="button"
           className="btn btn--primary"
           onClick={() => onConfirm({ ...proposal, data })}
+          disabled={saving}
+          aria-label={saving ? 'Saving bill' : 'Save bill'}
         >
-          Save bill
+          {saving ? <span className="chat-send-spinner" aria-hidden="true" /> : 'Save bill'}
         </button>
       </div>
     </div>

@@ -172,12 +172,24 @@ export const buildBillPayload = async (userId, body, existing = null) => {
     } else {
       bill.items = body.items
         .filter((item) => item && String(item.description ?? '').trim() !== '')
-        .map((item) => ({
-          description: String(item.description).trim().slice(0, 300),
-          quantity: coerceAmount(item.quantity) ?? 1,
-          unitPriceMinor: Math.max(0, toMinor(item.unitPrice) ?? 0),
-          lineTotalMinor: Math.max(0, toMinor(item.lineTotal) ?? 0),
-        }));
+        .map((item) => {
+          const quantity = coerceAmount(item.quantity) ?? 1;
+          const unitPriceMinor = Math.max(0, toMinor(item.unitPrice) ?? 0);
+          const explicitLineMinor = toMinor(item.lineTotal);
+
+          return {
+            description: String(item.description).trim().slice(0, 300),
+            quantity,
+            unitPriceMinor,
+            // When the client only sends quantity and unit price, derive the
+            // line total. Defaulting to 0 here would make a perfectly valid
+            // item look free and drag the bill's total down with it.
+            lineTotalMinor:
+              explicitLineMinor !== null
+                ? explicitLineMinor
+                : Math.round(quantity * unitPriceMinor),
+          };
+        });
     }
   }
 

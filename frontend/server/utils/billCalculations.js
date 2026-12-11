@@ -7,10 +7,18 @@
 /** Maximum permitted relative deviation between two amount assertions. */
 export const AMOUNT_TOLERANCE = 0.01; // 1%
 
-export const SUPPORTED_CURRENCIES = ['PKR', 'USD', 'EUR', 'GBP', 'INR'];
+export const SUPPORTED_CURRENCIES = ['PKR', 'USD'];
 
 /** Below this the AI reader's output is treated as needing human review. */
 export const LOW_CONFIDENCE_THRESHOLD = 0.6;
+
+/**
+ * Sanity cap for any single monetary value. Above 1 trillion (in either
+ * currency) a value is model noise, not a bill figure.
+ */
+export const MAX_AMOUNT = 1e12;
+
+const isPlausibleAmount = (num) => Number.isFinite(num) && Math.abs(num) <= MAX_AMOUNT;
 
 const CURRENCY_NOISE = /[A-Za-z\u00A3\u20B9\u20A8\u20A6\u20A9$€£¥₨]/g;
 
@@ -25,10 +33,18 @@ const CURRENCY_NOISE = /[A-Za-z\u00A3\u20B9\u20A8\u20A6\u20A9$€£¥₨]/g;
  */
 export const coerceAmount = (value) => {
   if (value === null || value === undefined) return null;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  // The `isPlausibleAmount` cap rejects Gemini 3's absurd float noise
+  // (e.g. 3.2e60): a finite but impossible "amount" becomes null so it
+  // reads as "unreadable" instead of poisoning every downstream total.
+  if (typeof value === 'number') return isPlausibleAmount(value) ? value : null;
   if (typeof value !== 'string') return null;
 
   let raw = value.trim();
+
+  // Scientific notation is float noise, not a bill amount. Without this guard
+  // the currency-letter stripper reads "3.2e60" as "3.260" and "-1e12" as
+  // "-112", i.e. a plausible-looking but completely invented figure.
+  if (/[0-9][eE][+-]?[0-9]/.test(raw)) return null;
   if (raw === '') return null;
 
   // Accounting-style negatives: (1,250.00) means -1250
@@ -81,7 +97,7 @@ export const coerceAmount = (value) => {
   if (cleaned === '') return null;
 
   const parsed = Number.parseFloat(cleaned);
-  if (!Number.isFinite(parsed)) return null;
+  if (!isPlausibleAmount(parsed)) return null;
 
   return negative || sign ? -parsed : parsed;
 };

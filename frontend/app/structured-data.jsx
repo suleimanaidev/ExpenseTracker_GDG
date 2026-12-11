@@ -2,9 +2,13 @@ import {
   aboutBreadcrumbJsonLd,
   aboutPageJsonLd,
   faqJsonLd,
+  guideBreadcrumbJsonLd,
+  guideFaqJsonLd,
+  guidePageJsonLd,
   howToJsonLd,
   resolveSiteUrl,
   siteJsonLd,
+  trackingHowToJsonLd,
   webPageJsonLd,
 } from '../src/seo/content';
 
@@ -22,7 +26,15 @@ export default function StructuredData({ page = 'home' }) {
           aboutBreadcrumbJsonLd(siteUrl),
           howToJsonLd(),
         ]
-      : [...siteJsonLd(siteUrl), webPageJsonLd(siteUrl), faqJsonLd(), howToJsonLd()]
+      : page === 'guide'
+        ? [
+            ...siteJsonLd(siteUrl),
+            guidePageJsonLd(siteUrl),
+            guideBreadcrumbJsonLd(siteUrl),
+            guideFaqJsonLd(siteUrl),
+            trackingHowToJsonLd(siteUrl),
+          ]
+        : [...siteJsonLd(siteUrl), webPageJsonLd(siteUrl), faqJsonLd(siteUrl), howToJsonLd()]
   ).filter(Boolean);
 
   return documents.map((document, index) => (

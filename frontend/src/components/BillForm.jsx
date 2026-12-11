@@ -8,7 +8,7 @@ import BillScanner from './BillScanner';
 // Mirrors SUPPORTED_CURRENCIES in backend/utils/billCalculations.js. The server
 // rejects anything outside this list with a 400, so there is no point offering
 // more here.
-const CURRENCIES = ['PKR', 'USD', 'EUR', 'GBP', 'INR'];
+const CURRENCIES = ['PKR', 'USD'];
 
 const STATUSES = [
   { value: 'unpaid', label: 'Unpaid' },

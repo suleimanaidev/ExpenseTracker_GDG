@@ -82,9 +82,9 @@ More detail: [frontend/server/README.md](frontend/server/README.md) (full API re
 
 The public site is one Next.js app with server-rendered metadata and structured data:
 
-- **SEO** — descriptive title/description, canonical URLs, Open Graph and Twitter cards, `robots.txt`, `sitemap.xml` with image entries, HTTPS/HSTS in production, and noindex on every signed-in, auth and admin route.
-- **AEO** — answer-first copy, visible FAQ and step-by-step bill scanning, plus JSON-LD for `Organization`, `WebSite`, `SoftwareApplication`, `WebPage`, `FAQPage`, `HowTo`, `BreadcrumbList` and `speakable` blocks.
-- **GEO** — `/llms.txt` and `/llms-full.txt` are generated from `frontend/src/seo/content.js`, named AI crawlers are explicitly allowed, and the entity facts are consistent across the page, metadata, JSON-LD and both AI files.
+- **SEO** — descriptive title/description, canonical URLs, Open Graph and Twitter cards, `robots.txt`, `sitemap.xml` with image entries, HTTPS/HSTS in production, and noindex on every signed-in, auth and admin route. The landing page targets the product searches and `/how-to-track-expenses-in-pakistan` is a separate informational guide, so the two do not compete for the same query.
+- **AEO** — answer-first copy, visible FAQ and step-by-step bill scanning, plus JSON-LD for `Organization`, `WebSite`, `SoftwareApplication`, `WebPage`, `Article`, `FAQPage`, `HowTo`, `BreadcrumbList` and `speakable` blocks. The guide also answers the mixed English/Roman Urdu question “expense tracker kya hota hai”.
+- **GEO** — `/llms.txt` and `/llms-full.txt` are generated from `frontend/src/seo/content.js`, named AI crawlers are explicitly allowed, and the entity facts (free, PKR-first, no bank sync, not a utility bill checker) are consistent across the pages, metadata, JSON-LD and both AI files.
 - **Pakistan** — `en-PK`, PKR as the default currency, `areaServed: Pakistan`, and English, Roman Urdu and Urdu support are stated in the visible copy and the structured data.
 
 Set `NEXT_PUBLIC_SITE_URL` in production so canonical URLs, the sitemap and JSON-LD use the real origin. Every statement in `frontend/src/seo/content.js` is checked against what the app actually does; do not add prices, ratings or certifications the code cannot support.

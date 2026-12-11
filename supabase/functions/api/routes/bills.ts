@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { BILL_BUCKET, getSupabase, requireAuth, UUID_RE, type AppEnv } from '../lib/supabase.ts';
 
 const billsRouter = new Hono<AppEnv>();
-const SUPPORTED_CURRENCIES = ['PKR', 'USD', 'EUR', 'GBP', 'INR'];
+const SUPPORTED_CURRENCIES = ['PKR', 'USD'];
 
 function toMinor(val: unknown): number | null {
   if (val === undefined || val === null || val === '') return null;
@@ -148,7 +148,7 @@ billsRouter.post('/bills/scan', requireAuth, async (c) => {
   const b64 = btoa(binary);
 
   const prompt =
-    'Extract invoice/receipt details as strict JSON with keys: isBillDocument (boolean), vendor (string), invoiceNumber (string|null), issueDate (YYYY-MM-DD|null), dueDate (YYYY-MM-DD|null), currency (PKR|USD|EUR|GBP|INR), subtotal (number|null), tax (number|null), discount (number|null), total (number), category (string), items (array of {description, quantity, unitPrice, lineTotal}).';
+    'Extract invoice/receipt details as strict JSON with keys: isBillDocument (boolean), vendor (string), invoiceNumber (string|null), issueDate (YYYY-MM-DD|null), dueDate (YYYY-MM-DD|null), currency (PKR|USD), subtotal (number|null), tax (number|null), discount (number|null), total (number), category (string), items (array of {description, quantity, unitPrice, lineTotal}).';
 
   const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
   const res = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {

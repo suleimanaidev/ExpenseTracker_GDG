@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useAuth } from '../lib/AuthContext';
 import { FAQ, SITE, AT_A_GLANCE, DEFINITION, WHO_FOR } from '../seo/content';
 import { useSeo } from '../seo/useSeo';
+import GlanceTable from '../components/GlanceTable';
 import '../styles/landing.css';
 
 const Check = () => (
@@ -147,15 +148,17 @@ export default function LandingPage() {
                   Last updated <time dateTime={SITE.dateModified}>{SITE.dateModifiedLabel}</time>.
                 </p>
               </div>
-              <dl className="fin-glance" aria-label="Ledger at a glance">
-                {AT_A_GLANCE.map((item) => (
-                  <div key={item.label}>
-                    <dt>{item.label}</dt>
-                    <dd>{item.value}</dd>
-                  </div>
-                ))}
-              </dl>
+              <GlanceTable items={AT_A_GLANCE} caption="Ledger at a glance" />
             </div>
+            <Link className="fin-guide-link" href="/how-to-track-expenses-in-pakistan">
+              <span className="fin-guide-link-copy">
+                <strong>New to expense tracking?</strong>
+                <span>Read the free guide for Pakistan</span>
+              </span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </Link>
           </div>
         </section>
 
@@ -331,10 +334,26 @@ export default function LandingPage() {
               <span className="fin-eyebrow">Private to your account</span>
               <h2>Your ledger belongs to you.</h2>
             </div>
-            <p>
-              Authenticated access, owner-scoped records, validated uploads, and protected document
-              downloads keep each account’s financial data separated.
-            </p>
+            <ul className="fin-security-list">
+              <li>
+                <strong>Authenticated access</strong>
+                <span>Every page and API request needs a signed-in session.</span>
+              </li>
+              <li>
+                <strong>Owner-scoped records</strong>
+                <span>
+                  Queries are limited to your account, so other users cannot read your data.
+                </span>
+              </li>
+              <li>
+                <strong>Validated uploads</strong>
+                <span>Files are checked by their signature before anything is stored.</span>
+              </li>
+              <li>
+                <strong>Protected documents</strong>
+                <span>Bill attachments can only be downloaded by their owner.</span>
+              </li>
+            </ul>
           </div>
         </section>
 
@@ -414,11 +433,11 @@ export default function LandingPage() {
               <span>LEDGER</span>
             </a>
             <p>
-              Track expenses in PKR, scan bills with AI, and understand your monthly spending in one
-              place.
+              Track expenses in PKR and USD, scan bills with AI, and understand your monthly
+              spending in one place.
             </p>
             <ul className="fin-foot-currencies" aria-label="Supported currencies">
-              {['PKR', 'USD', 'EUR', 'GBP', 'INR'].map((code) => (
+              {['PKR', 'USD'].map((code) => (
                 <li key={code}>{code}</li>
               ))}
             </ul>
@@ -430,6 +449,7 @@ export default function LandingPage() {
             <a href="#bills">Bill scanning</a>
             <a href="#security">Security</a>
             <a href="#faq">FAQ</a>
+            <Link href="/how-to-track-expenses-in-pakistan">Expense tracking guide</Link>
             <Link href="/about">About Ledger</Link>
           </nav>
 

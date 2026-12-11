@@ -211,6 +211,13 @@ describe('Amount coercion', () => {
     [null, null],
     ['', null],
     [NaN, null],
+    // Absurd float magnitudes from Gemini 3's float noise are treated as
+    // "unreadable" (null) rather than poisoning downstream totals.
+    [3.2e60, null],
+    ['3.2e60', null],
+    ['-1e12', null],
+    [999999999, 999999999],
+    ['Rs. 1,999,999', 1999999],
   ];
 
   it.each(cases)('coerces %s', (input, expected) => {
@@ -1073,6 +1080,20 @@ describe('POST /api/bills', () => {
     expect(res.body.bill.total).toBe(600);
   });
 
+  it('derives a missing line total from quantity and unit price', async () => {
+    const user = await makeUserWithCategory('derive-line@ledger.app');
+    const res = await billsApi(generateAccessToken(user)).create({
+      vendor: 'Corner Store',
+      category: 'Utilities',
+      issueDate: '2026-02-01',
+      items: [{ description: 'Item A', quantity: 2, unitPrice: 250 }],
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.bill.total).toBe(500);
+    expect(res.body.bill.items[0].lineTotal).toBe(500);
+  });
+
   it('ignores client-supplied ownership fields', async () => {
     const user = await makeUserWithCategory('escalate@ledger.app');
     const victim = await makeUser('victim@ledger.app');
@@ -1683,8 +1704,8 @@ describe('POST /api/insight/chat with an attached bill', () => {
 
   it('keeps the currency the document states', async () => {
     process.env.GEMINI_API_KEY = 'test-key';
-    const user = await makeUser('chat-scan-eur@ledger.app');
-    stubGemini({ isBillDocument: true, vendor: 'Atelier', currency: 'EUR', total: '538.90' });
+    const user = await makeUser('chat-scan-usd@ledger.app');
+    stubGemini({ isBillDocument: true, vendor: 'Atelier', currency: 'USD', total: '538.90' });
 
     const res = await request(app)
       .post('/api/insight/chat')
@@ -1692,7 +1713,7 @@ describe('POST /api/insight/chat with an attached bill', () => {
       .field('question', '')
       .attach('bill', PNG, { filename: 'bill.png', contentType: 'image/png' });
 
-    expect(res.body.proposal.data.currency).toBe('EUR');
+    expect(res.body.proposal.data.currency).toBe('USD');
     expect(res.body.proposal.data.warnings).toEqual([]);
   });
 

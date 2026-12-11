@@ -14,7 +14,7 @@ export default function BudgetProgress({ spent, budget, currency = 'PKR' }) {
   else if (isWarning) barColor = '#FFC93C';
 
   const fmt = (n) => {
-    const symbols = { PKR: 'PKR ', USD: '$', EUR: '€', GBP: '£', INR: '₹' };
+    const symbols = { PKR: 'PKR ', USD: '$' };
     return (
       (symbols[currency] || currency + ' ') +
       Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })

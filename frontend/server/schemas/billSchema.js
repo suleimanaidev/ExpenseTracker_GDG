@@ -168,7 +168,7 @@ export const GEMINI_BILL_RESPONSE_SCHEMA = {
       type: 'string',
       enum: SUPPORTED_CURRENCIES,
       description:
-        'ISO currency code of the document: USD for "$", EUR for "€", GBP for "£", INR for "₹", PKR for "Rs.", "Rs", "PKR", "₨" or Pakistani bills. If nothing is printed, infer it from the country, address, phone prefix and tax names, and say so in warnings. Omit only when the currency is outside this list.',
+        'ISO currency code of the document: USD for "$", "US$" or "USD"; PKR for "Rs", "Rs.", "PKR", "₨", "روپے" or Pakistani bills. If nothing is printed, infer it from the country, address, phone prefix and tax names, and say so in warnings. Omit only when the currency is outside this list.',
     },
     items: {
       type: 'array',

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFINITION, FAQ, SITE } from './content';
+import {
+  DEFINITION,
+  EXPENSE_TRACKER_MEANING,
+  FAQ,
+  GUIDE_FAQ,
+  SITE,
+  TRACKING_STEPS,
+} from './content';
 import { buildLlmsFullTxt, buildLlmsTxt } from './llms';
 
 describe('llms.txt builders', () => {
@@ -11,7 +18,9 @@ describe('llms.txt builders', () => {
     expect(text).toContain('Pakistan');
     expect(text).toContain('PKR');
     expect(text).toContain('(https://ledger.app/about)');
+    expect(text).toContain('(https://ledger.app/how-to-track-expenses-in-pakistan)');
     expect(text).toContain('(https://ledger.app/llms-full.txt)');
+    expect(text).toContain('Expense tracker kya hota hai');
     FAQ.forEach((item) => {
       expect(text).toContain(item.question);
       expect(text).toContain(item.answer);
@@ -34,6 +43,13 @@ describe('llms.txt builders', () => {
     expect(text).toContain('built for Pakistan');
     expect(text).toContain(privacy.answer);
     expect(text).toContain('## Who it is not for');
+    expect(text).toContain(EXPENSE_TRACKER_MEANING);
+    TRACKING_STEPS.forEach((step) => {
+      expect(text).toContain(step.name);
+    });
+    GUIDE_FAQ.forEach((item) => {
+      expect(text).toContain(item.answer);
+    });
     expect(text).not.toContain('undefined');
   });
 });

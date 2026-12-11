@@ -5,6 +5,7 @@ import { formatCurrency } from '../lib/categories';
 import TransactionRow from '../components/TransactionRow';
 import Modal, { ExpenseForm } from '../components/Modal';
 import { useToast } from '../lib/ToastContext';
+import { formatDay } from '../lib/dates';
 import PageSkeleton from '../components/PageSkeleton';
 import BillsPanel from '../components/BillsPanel';
 import BillForm from '../components/BillForm';
@@ -37,6 +38,7 @@ export default function TransactionsPage() {
     updateEntry,
     removeEntry,
     reload,
+    invalidateInsight,
     loaded,
     filterCat,
     setFilterCat,
@@ -79,10 +81,25 @@ export default function TransactionsPage() {
     tabRefs.current[next]?.focus();
   }
 
-  async function handleBillSaved() {
+  async function handleBillSaved(bill) {
     setShowAddBill(false);
+    // A bill change (and especially a paid/unpaid toggle) can alter the advice
+    // even when no expense total moves, so the saved analysis is refreshed.
+    invalidateInsight();
     await reload();
     setBillsKey((k) => k + 1);
+
+    // A scanned bill can carry an older issue date from the document. Say so
+    // clearly, otherwise it looks like the amount vanished from this month's
+    // overview when it was actually recorded in its own month.
+    const issue = bill?.issue_date;
+    if (issue) {
+      const today = new Date();
+      const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+      if (String(issue).slice(0, 7) !== thisMonth) {
+        notify(`Bill saved to ${formatDay(issue)}. It counts in that month, not this one.`);
+      }
+    }
   }
 
   const fmt = (n) => formatCurrency(n, currency);
