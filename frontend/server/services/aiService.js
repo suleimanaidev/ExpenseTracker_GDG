@@ -312,8 +312,10 @@ const geminiChatStream = async (
   let buffer = '';
 
   // SSE frames end with a blank line; every `data:` line carries one JSON chunk.
+  // Gemini separates frames with CRLF, so normalise before splitting or no
+  // frame ever matches and the answer comes back empty.
   for await (const chunk of response.body) {
-    buffer += decoder.decode(chunk, { stream: true });
+    buffer += decoder.decode(chunk, { stream: true }).replace(/\r\n/g, '\n');
     let sep;
     while ((sep = buffer.indexOf('\n\n')) !== -1) {
       const frame = buffer.slice(0, sep);
@@ -329,6 +331,12 @@ const geminiChatStream = async (
         if (part.functionCall) toolCall = part.functionCall;
       }
     }
+  }
+
+  // A silent stream would answer "could not understand"; the JSON call parses
+  // the whole response at once and always yields text or a tool call.
+  if (!text && !toolCall) {
+    return geminiChatProposal({ question, history, systemInstruction });
   }
 
   return { answers: text, toolCall, isFallback: false };

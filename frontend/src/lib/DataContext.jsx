@@ -843,7 +843,9 @@ export function DataProvider({ children }) {
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
-          buffer += decoder.decode(value, { stream: true });
+          // Gemini separates SSE frames with CRLF; normalise so the frame
+          // split below matches on every platform.
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
           let sep;
           while ((sep = buffer.indexOf('\n\n')) !== -1) {
             const frame = buffer.slice(0, sep);
