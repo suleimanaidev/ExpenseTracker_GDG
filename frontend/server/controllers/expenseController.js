@@ -1,6 +1,71 @@
 import { Expense } from '../models/Expense.js';
+import { Bill } from '../models/Bill.js';
+import { deleteBillFile } from '../services/billStorageService.js';
 import { isValidId } from '../utils/supabaseModel.js';
 import { amountToMinor, calculateBudgetStatus } from '../utils/financeCalculations.js';
+
+/**
+ * Renders a Date as `YYYY-MM-DD` in local terms, the same way billController
+ * stores issue dates: a calendar day, not an instant. Duplicated here rather
+ * than imported because billController imports from this file already.
+ */
+const dateOnly = (value) => {
+  if (!value) return null;
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+};
+
+/**
+ * Keeps the invoice that generated this transaction in step with it.
+ *
+ * Saving a bill writes one linked Expense, and that row is editable in
+ * Transactions. Without this the two would disagree about the price, category
+ * and date: the bills list, the overview widget and the AI insight would all
+ * keep quoting the bill's stale copy after the transaction moved.
+ *
+ * `changes` says which fields the caller actually touched, so an edit of only
+ * the note never disturbs the invoice's money.
+ */
+const syncLinkedBill = async (expense, userId, changes) => {
+  const linkedBill = await Bill.findOne({ expense: expense._id, user: userId });
+  if (!linkedBill) return null;
+
+  const set = {};
+
+  if (changes.amount) {
+    // The transaction's amount is now the invoice's price. Subtotal follows so
+    // the invoice's own arithmetic (subtotal + tax - discount = total) still
+    // reads correctly on the document.
+    set.totalMinor = Number(expense.amountMinor);
+    set.subtotalMinor = Math.max(
+      0,
+      Number(expense.amountMinor) -
+        Number(linkedBill.taxMinor || 0) +
+        Number(linkedBill.discountMinor || 0)
+    );
+  }
+
+  if (changes.category) {
+    set.category = expense.category;
+    set.categoryRef = expense.categoryRef ?? null;
+  }
+
+  if (changes.date) {
+    set.issueDate = new Date(`${dateOnly(expense.date)}T00:00:00`);
+  }
+
+  if (Object.keys(set).length === 0) return null;
+
+  const updated = await Bill.findOneAndUpdate(
+    { expense: expense._id, user: userId },
+    { $set: set },
+    { new: true }
+  );
+  return updated;
+};
 
 // Helper: Calculate total spent for the current month and compare with user budget
 export const checkUserBudget = async (userId, monthlyBudget) => {
@@ -146,10 +211,20 @@ export const updateExpense = async (req, res, next) => {
 
     await expense.save();
 
+    // The invoice this transaction came from must quote the same price,
+    // category and day, otherwise the bills list and the AI insight keep
+    // showing the old figures after the transaction was edited here.
+    const linkedBill = await syncLinkedBill(expense, req.user._id, {
+      amount: amount !== undefined,
+      category: category !== undefined,
+      date: spent_at !== undefined || date !== undefined,
+    });
+
     const budgetStatus = await checkUserBudget(req.user._id, req.user.monthlyBudget);
 
     return res.json({
       expense: expense.toJSON(),
+      ...(linkedBill ? { bill: linkedBill.toJSON() } : {}),
       ...budgetStatus,
     });
   } catch (err) {
@@ -165,15 +240,28 @@ export const deleteExpense = async (req, res, next) => {
       return res.status(404).json({ error: 'Expense not found' });
     }
 
-    // Scoped by req.user._id
+    // Scoped by req.user._id. Look the invoice up before removing the row:
+    // deleting a bill-linked transaction must also remove its invoice,
+    // otherwise the bills list keeps quoting a payable whose spending no
+    // longer exists anywhere.
+    const linkedBill = await Bill.findOne({ expense: id, user: req.user._id });
+
     const expense = await Expense.findOneAndDelete({ _id: id, user: req.user._id });
     if (!expense) {
       return res.status(404).json({ error: 'Expense not found' });
     }
 
+    if (linkedBill) {
+      await Bill.deleteOne({ id: linkedBill.id });
+      if (linkedBill.file?.storageKey) {
+        await deleteBillFile(linkedBill.file.storageKey).catch(() => {});
+      }
+    }
+
     return res.json({
       message: 'Expense deleted successfully',
       data: expense.toJSON(),
+      ...(linkedBill ? { bill: { deleted: true, id: linkedBill.id } } : {}),
     });
   } catch (err) {
     next(err);

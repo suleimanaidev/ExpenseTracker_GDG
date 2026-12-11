@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import api from '../lib/api';
 import { todayLocal } from '../lib/dates';
 import BillScanner from './BillScanner';
@@ -37,6 +37,18 @@ const asDate = (value) => (value ? String(value).slice(0, 10) : '');
 
 const emptyLine = () => ({ description: '', quantity: '1', unitPrice: '' });
 
+/** Money to two decimals, the precision the write schema accepts. */
+const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
+
+/** Sum of every line's quantity × unit price, in major units. */
+const linesSum = (items) =>
+  round2(
+    items.reduce(
+      (sum, line) => sum + (parseFloat(line.quantity) || 0) * (parseFloat(line.unitPrice) || 0),
+      0
+    )
+  );
+
 export default function BillForm({ categories, initial, onCancel, onSaved }) {
   const isEdit = Boolean(initial);
 
@@ -57,6 +69,27 @@ export default function BillForm({ categories, initial, onCancel, onSaved }) {
       unitPrice: asInput(item.unitPrice),
     }));
   });
+
+  // The total follows the line items unless the user (or a scan) set it to
+  // something else on purpose — an invoice's total usually includes tax and
+  // discount that the line prices alone do not capture.
+  const [totalFollowsLines, setTotalFollowsLines] = useState(() => {
+    if (!initial?.items?.length) return false;
+    return Math.abs(round2(Number(initial.total) || 0) - linesSum(initial.items)) < 0.01;
+  });
+
+  const linesTotal = linesSum(items);
+
+  // An empty total with lines present always follows them, so a new bill never
+  // submits with "Enter a total greater than zero" after pricing its lines.
+  const totalFollows = totalFollowsLines || (items.length > 0 && total.trim() === '');
+
+  // Pricing a line changes the bill's price everywhere it is quoted: the total
+  // field, the saved bill, its linked transaction and every summary.
+  useEffect(() => {
+    if (!totalFollows) return;
+    setTotal(String(linesTotal));
+  }, [totalFollows, linesTotal]);
 
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -94,6 +127,10 @@ export default function BillForm({ categories, initial, onCancel, onSaved }) {
         }))
       );
     }
+
+    // A scanned total includes tax, discount and rounding the line prices do
+    // not capture, so it wins and stops following the lines.
+    setTotalFollowsLines(false);
   }
 
   function updateLine(index, patch) {
@@ -310,13 +347,37 @@ export default function BillForm({ categories, initial, onCancel, onSaved }) {
               <input
                 type="number"
                 value={total}
-                onChange={(e) => setTotal(e.target.value)}
+                onChange={(e) => {
+                  setTotal(e.target.value);
+                  // Typing a number that matches the lines keeps the follow
+                  // alive; anything else means the total is set on purpose.
+                  const next = round2(parseFloat(e.target.value) || 0);
+                  setTotalFollowsLines(items.length > 0 && Math.abs(next - linesTotal) < 0.01);
+                }}
                 placeholder="0"
                 className="form-input num"
                 step="any"
                 min="0"
                 required
               />
+              {items.length > 0 && (
+                <p className="form-hint">
+                  Line items total {currency} {linesTotal.toFixed(2)}
+                  {totalFollows ? ' — used as this bill’s total' : ''}
+                </p>
+              )}
+              {items.length > 0 && !totalFollows && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => {
+                    setTotal(String(linesTotal));
+                    setTotalFollowsLines(true);
+                  }}
+                >
+                  Use line-items total
+                </button>
+              )}
             </div>
             <div className="form-group">
               <label className="form-label">Status</label>

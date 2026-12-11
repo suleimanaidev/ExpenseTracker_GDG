@@ -1436,6 +1436,73 @@ describe('PUT /api/bills/:id', () => {
   });
 });
 
+// ────────────────────────── transaction → invoice sync ──────────────────────────
+
+describe('Transaction edits keep the linked invoice in step', () => {
+  const expenseApi = (token) => ({
+    update: (id, body) =>
+      request(app).put(`/api/expenses/${id}`).set('Authorization', `Bearer ${token}`).send(body),
+    remove: (id) =>
+      request(app).delete(`/api/expenses/${id}`).set('Authorization', `Bearer ${token}`),
+  });
+
+  it('updates the bill price, category and date when the transaction changes', async () => {
+    const user = await makeUserWithCategory('sync-back@ledger.app');
+    await Category.create({ user: user._id, name: 'Food', color: '#E07A5F', icon: 'x' });
+    const token = generateAccessToken(user);
+    const created = await billsApi(token).create(VALID_BILL);
+    expect(created.status).toBe(201);
+
+    const res = await expenseApi(token).update(created.body.bill.expense_id, {
+      amount: 7200,
+      category: 'Food',
+      spent_at: '2026-03-09T00:00:00.000Z',
+    });
+
+    expect(res.status).toBe(200);
+    // The invoice quotes the new price everywhere it is read from.
+    expect(res.body.bill.total).toBe(7200);
+    // Subtotal keeps the invoice arithmetic intact: total - tax(800) + discount(0).
+    expect(res.body.bill.subtotal).toBe(6400);
+    expect(res.body.bill.category).toBe('Food');
+    expect(res.body.bill.issue_date).toBe('2026-03-09');
+
+    const bill = await Bill.findById(created.body.bill.id);
+    expect(bill.totalMinor).toBe(720000);
+    expect(bill.subtotalMinor).toBe(640000);
+  });
+
+  it('deletes the invoice when its linked transaction is deleted', async () => {
+    const user = await makeUserWithCategory('sync-delete@ledger.app');
+    const token = generateAccessToken(user);
+    const created = await billsApi(token).create(VALID_BILL);
+
+    const res = await expenseApi(token).remove(created.body.bill.expense_id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.bill).toEqual({ deleted: true, id: created.body.bill.id });
+    expect(await Bill.countDocuments({ user: user._id })).toBe(0);
+    expect(await Expense.countDocuments({ user: user._id })).toBe(0);
+  });
+
+  it('leaves an expense without an invoice alone', async () => {
+    const user = await makeUserWithCategory('no-link@ledger.app');
+    const token = generateAccessToken(user);
+    const expense = await Expense.create({
+      user: user._id,
+      category: 'Utilities',
+      amountMinor: 10000,
+      date: new Date('2026-02-01T00:00:00.000Z'),
+    });
+
+    const res = await expenseApi(token).update(expense.id, { amount: 250 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.bill).toBeUndefined();
+    expect(await Bill.countDocuments({ user: user._id })).toBe(0);
+  });
+});
+
 describe('PATCH /api/bills/:id/status', () => {
   it('marks a bill paid and stamps paidAt', async () => {
     const user = await makeUserWithCategory('status@ledger.app');
