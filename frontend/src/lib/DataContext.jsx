@@ -804,7 +804,6 @@ export function DataProvider({ children }) {
       }
       if (!resp.ok || !resp.body) return null;
 
-      const placeholderIndex = messages.length;
       setMessages((prev) => [...prev, { role: 'ai', text: '' }]);
 
       const reader = resp.body.getReader();
@@ -824,7 +823,10 @@ export function DataProvider({ children }) {
           full += payload.delta;
           setMessages((prev) => {
             const next = [...prev];
-            next[placeholderIndex] = { role: 'ai', text: full };
+            // Nothing else is appended while a stream runs, so the placeholder
+            // is always the last message. Indexing by a captured length would
+            // overwrite the user's question instead.
+            next[next.length - 1] = { role: 'ai', text: full };
             return next;
           });
         } else if (event === 'proposal') {
@@ -855,13 +857,13 @@ export function DataProvider({ children }) {
 
       if (failed || !full) {
         // Drop the partial bubble so the JSON fallback cannot double the answer.
-        setMessages((prev) => prev.slice(0, placeholderIndex));
+        setMessages((prev) => prev.slice(0, -1));
         return null;
       }
 
       return { reply: full, answers: full, proposal };
     },
-    [messages, budget, currency, monthEntries]
+    [budget, currency, monthEntries]
   );
 
   const sendChatMessage = useCallback(
