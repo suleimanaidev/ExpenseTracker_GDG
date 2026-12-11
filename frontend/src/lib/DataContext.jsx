@@ -861,6 +861,15 @@ export function DataProvider({ children }) {
         return null;
       }
 
+      // Write the final text and proposal in one pass: a turn that only
+      // produced a tool call streams no text deltas, and the draft card has to
+      // survive the stream just like the JSON path keeps it.
+      setMessages((prev) => {
+        const next = [...prev];
+        next[next.length - 1] = { role: 'ai', text: full, proposal };
+        return next;
+      });
+
       return { reply: full, answers: full, proposal };
     },
     [budget, currency, monthEntries]

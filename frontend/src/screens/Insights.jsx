@@ -533,8 +533,8 @@ export default function InsightsPage() {
           </div>
 
           <p className="chat-composer-hint">
-            Enter to send · tap the mic and speak to ask, add an expense or add a bill · JPG, PNG,
-            WEBP or PDF up to 4 MB
+            Enter to send · attach a bill or invoice with the paperclip · JPG, PNG, WEBP or PDF up
+            to 4 MB
           </p>
         </form>
 
