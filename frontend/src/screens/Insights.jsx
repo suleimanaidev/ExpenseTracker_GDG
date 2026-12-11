@@ -59,6 +59,10 @@ export default function InsightsPage() {
   const stoppingRef = useRef(false);
   const restartCountRef = useRef(0);
   const sentByVoiceRef = useRef(false);
+  // Text waiting for a user gesture when the browser refuses speechSynthesis
+  // outside one: a voice question is sent, the AI thinks for seconds, and the
+  // tap that opened the mic is no longer "active" when the answer lands.
+  const pendingSpeechRef = useRef(null);
   const fileInputRef = useRef(null);
   const recognitionRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -95,6 +99,9 @@ export default function InsightsPage() {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [chatInput]);
 
+  // The most recent AI answer, for the manual read-aloud button.
+  const lastAiText = [...messages].reverse().find((m) => m.role === 'ai' && m.text)?.text || '';
+
   async function sendChat(e, overrideQuestion = null) {
     e?.preventDefault();
     const q = (overrideQuestion ?? chatInput).trim();
@@ -122,18 +129,39 @@ export default function InsightsPage() {
 
   // A spoken question gets a spoken answer, like a voice assistant. Urdu script uses an
   // Urdu voice; Roman Urdu and English read best with an Indian-English one.
-  function speak(text) {
+  function speak(text, fromGesture = false) {
     if (!('speechSynthesis' in window) || !text) return;
     const utterance = new SpeechSynthesisUtterance(text.slice(0, 600));
     utterance.lang = /[\u0600-\u06ff]/.test(text) ? 'ur-PK' : 'en-IN';
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
+    utterance.onerror = (event) => {
+      setSpeaking(false);
+      // Chrome, Edge and Safari block speak() outside a user gesture, and the
+      // answer lands seconds after the tap that sent the question. Keep the
+      // text and read it on the next tap or keypress instead of staying silent.
+      const blocked = event.error === 'not-allowed' || event.error === 'synthesis-failed';
+      if (blocked && !fromGesture) armPendingSpeech(text);
+    };
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   }
 
+  function armPendingSpeech(text) {
+    pendingSpeechRef.current = text;
+    const flush = () => {
+      window.removeEventListener('pointerdown', flush);
+      window.removeEventListener('keydown', flush);
+      const pending = pendingSpeechRef.current;
+      pendingSpeechRef.current = null;
+      if (pending) speak(pending, true);
+    };
+    window.addEventListener('pointerdown', flush);
+    window.addEventListener('keydown', flush);
+  }
+
   function stopSpeaking() {
+    pendingSpeechRef.current = null;
     window.speechSynthesis?.cancel();
     setSpeaking(false);
   }
@@ -654,6 +682,34 @@ export default function InsightsPage() {
               disabled={chatLoading}
               aria-label="Message Ledger AI"
             />
+
+            {lastAiText && (
+              <button
+                type="button"
+                className={`chat-tool-button${speaking ? ' is-listening' : ''}`}
+                onClick={() => (speaking ? stopSpeaking() : speak(lastAiText, true))}
+                aria-label={
+                  speaking ? 'Stop reading the answer aloud' : 'Read the last answer aloud'
+                }
+                title={speaking ? 'Stop reading' : 'Read the last answer aloud'}
+              >
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+                  <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                  <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+                </svg>
+              </button>
+            )}
 
             <button
               type="button"

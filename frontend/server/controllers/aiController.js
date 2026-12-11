@@ -73,12 +73,13 @@ const buildFinancialContext = async (req, clientData) => {
   const currency = clientData?.currency || req.user.currency || 'PKR';
   const now = new Date();
 
-  // Bills and the expense count are independent, so they share one round trip.
-  // This context is built on every AI turn, and a chat reply should not spend
-  // seconds waiting on Atlas one query at a time.
-  const [bills, storedExpenseCount] = await Promise.all([
+  // Bills, the expense count and the category list are independent, so they
+  // share one round trip. This context is built on every AI turn, and a chat
+  // reply should not spend seconds waiting on one query at a time.
+  const [bills, storedExpenseCount, dbCategories] = await Promise.all([
     Bill.find({ user: userId }).sort({ issueDate: -1 }).lean(),
     Expense.countDocuments({ user: userId }),
+    Category.find({ user: userId }).select('name').lean(),
   ]);
   const billSummary = summarizeBills(bills, now);
 
@@ -229,6 +230,7 @@ const buildFinancialContext = async (req, clientData) => {
     outstandingTotal,
     overdueTotal,
     projectedRunway,
+    categories: dbCategories.length ? dbCategories.map((category) => category.name) : [],
   };
 };
 
@@ -386,9 +388,10 @@ const prepareChatTurn = async (req) => {
       parsedHistory = [];
     }
   }
-  const dbCategories = await Category.find({ user: req.user._id }).select('name').lean();
-  const categories = dbCategories.length
-    ? dbCategories.map((category) => category.name)
+  // The category names travel with the financial context (one round trip), so
+  // a chat turn does not pay for a separate categories query.
+  const categories = ctx.categories?.length
+    ? ctx.categories
     : DEFAULT_CATEGORIES.map((category) => category.name);
 
   const responseLanguage = detectChatLanguage(messageText);
