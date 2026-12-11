@@ -160,12 +160,6 @@ export const FEATURES = [
 
 export const FAQ = [
   {
-    id: 'what-is-ledger',
-    question: 'What is Ledger?',
-    answer:
-      'Ledger is a personal finance web app built for Pakistan. It tracks your expenses in PKR, keeps your bills and invoices in one place, shows how you are doing against a monthly budget, and has an AI assistant that answers questions about your spending.',
-  },
-  {
     id: 'pakistan',
     question: 'Is Ledger available in Pakistan?',
     answer:
@@ -178,72 +172,16 @@ export const FAQ = [
       'Yes. Amounts are recorded in PKR by default, and scanning understands "Rs" amounts and the day-first dates common on Pakistani bills. Upload a JPG, PNG, WEBP or PDF up to 4 MB, review the extracted vendor, date, line items and total, then save one bill with one linked expense.',
   },
   {
-    id: 'how-bill-scanning-works',
-    question: 'How does AI bill scanning work?',
-    answer:
-      'Upload a photo or PDF of a bill, receipt or invoice. Ledger reads the vendor, dates, currency, line items, tax and total and fills in the form for you. You review and edit every field, and nothing is saved until you confirm. Files that are not bills are rejected with an explanation.',
-  },
-  {
-    id: 'which-files-and-currencies',
-    question: 'Which file types and currencies are supported?',
-    answer:
-      'Bills can be uploaded as JPG, PNG, WEBP or PDF files up to 4 MB. Amounts can be recorded in PKR or USD.',
-  },
-  {
-    id: 'duplicate-bills',
-    question: 'Can Ledger count the same bill twice?',
-    answer:
-      'No. The server blocks a bill when the same vendor and invoice number already exist, or when the vendor, total and issue date match an existing bill. Each saved bill creates exactly one linked expense.',
-  },
-  {
-    id: 'ledger-ai',
-    question: 'What can the Ledger AI assistant do?',
-    answer:
-      'You can ask it about your spending, budget and bills in English, Roman Urdu or Urdu, by typing or by voice. For example: how much did I spend on food this month, or how much budget is left. The assistant is read-only: it never creates or changes expenses.',
-  },
-  {
-    id: 'urdu',
-    question: 'Can I use Ledger in Urdu or Roman Urdu?',
-    answer:
-      'Yes. The Ledger AI assistant understands English, Roman Urdu and Urdu, typed or spoken. Ask how much you spent on food this month, how much budget is left, or what a bill was for, and it answers from your own records.',
-  },
-  {
-    id: 'free',
-    question: 'Is Ledger free to use?',
-    answer:
-      'Yes. Ledger has no paid tier or subscription: creating an account gives you expense tracking, monthly budgets, bill scanning, analytics and the AI assistant.',
-  },
-  {
-    id: 'free-expense-tracker-pakistan',
-    question: 'Is there a free expense tracker app for Pakistan?',
-    answer:
-      'Yes. Ledger is a free, browser-based expense tracker and money tracker for Pakistan. PKR is the default currency, bills can be scanned with AI, and you can ask questions in English, Roman Urdu or Urdu. There is no app to install and no subscription.',
-  },
-  {
-    // "bill scanner" searches in Pakistan mostly mean utility-bill checking;
-    // this answer keeps the product's expense-scanning intent unambiguous.
     id: 'utility-bill-checker',
     question: 'Is Ledger a utility bill checker?',
     answer:
       'No. Ledger is not an online MEPCO, GEPCO or K-Electric bill checker and does not look up bill amounts from a utility. If you want to check a utility amount, use your distribution company’s official bill portal. Ledger scans a photo or PDF of a bill you already have, extracts the vendor, dates, line items and total, and saves it as one reviewed expense.',
   },
   {
-    id: 'excel-comparison',
-    question: 'Does Ledger replace an Excel or Google Sheets expense tracker?',
-    answer:
-      'Ledger is an app rather than a spreadsheet: it stores expenses and bills, tracks a monthly budget, scans paper bills and answers questions about your spending. You do not have to maintain formulas, categories or rows the way you would in Excel or Google Sheets, and the same record is visible on desktop and mobile.',
-  },
-  {
     id: 'privacy',
     question: 'Is my financial data private?',
     answer:
       'Every record is tied to your account and other users cannot read it. Passwords are hashed, sign-in uses a short-lived token with a protected refresh cookie, uploads are checked by their file signature, and bill documents can only be downloaded by their owner. AI features send the relevant spending data or the document you upload to Google Gemini to produce an answer.',
-  },
-  {
-    id: 'devices',
-    question: 'Does Ledger work on my phone?',
-    answer:
-      'Yes. Ledger runs in any modern web browser on desktop and mobile, with light and dark themes. If the server cannot be reached, the app falls back to a local demo mode stored in your browser.',
   },
   {
     id: 'kya-hota-hai',
@@ -280,12 +218,6 @@ export const FAQ = [
     question: 'Does Ledger need bank sync or a bank account?',
     answer:
       'No. Ledger does not connect to a bank, wallet or card. You add expenses yourself, or scan a bill and review the extracted vendor, date and total before saving. That means no bank credentials are shared and no transactions are imported automatically.',
-  },
-  {
-    id: 'best-free-pakistan',
-    question: 'What is the best free expense tracker app for Pakistan?',
-    answer:
-      'The best free option is the one you will keep using. Ledger is a free, browser-based expense tracker built for Pakistan: PKR is the default currency, bills can be scanned with AI, budgets warn you before you overspend, and questions can be asked in English, Roman Urdu or Urdu. It has no subscription and nothing to install.',
   },
 ];
 
