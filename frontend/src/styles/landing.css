@@ -869,6 +869,23 @@
   grid-column: 2;
 }
 
+.fin-landing .fin-guide-player {
+  max-width: 960px;
+  margin: 40px auto 0;
+  overflow: hidden;
+  border: 1px solid var(--fin-line);
+  border-radius: 20px;
+  background: #22242a;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.fin-landing .fin-guide-player video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
 .fin-landing .fin-faq {
   background: var(--fin-surface);
 }
