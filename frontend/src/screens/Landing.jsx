@@ -355,6 +355,31 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section id="guide" className="fin-section fin-guide" aria-labelledby="guide-title">
+          <div className="fin-shell">
+            <div className="fin-section-heading fin-section-heading--center">
+              <div>
+                <span className="fin-eyebrow">New to Ledger?</span>
+                <h2 id="guide-title">Watch how it works</h2>
+              </div>
+              <p>
+                A short Urdu guide: create your free account, add an expense, scan a bill, set a
+                monthly budget, and ask Ledger AI about your money.
+              </p>
+            </div>
+            <div className="fin-guide-player">
+              <video
+                controls
+                preload="none"
+                poster="/videos/ledger-guidance-poster.jpg"
+                aria-label="Ledger guidance video in Urdu: how to use Ledger step by step"
+              >
+                <source src="/videos/ledger-guidance.mp4" type="video/mp4" />
+              </video>
+            </div>
+          </div>
+        </section>
+
         <section id="faq" className="fin-section fin-faq" aria-labelledby="faq-title">
           <div className="fin-shell">
             <div className="fin-section-heading fin-section-heading--center">
