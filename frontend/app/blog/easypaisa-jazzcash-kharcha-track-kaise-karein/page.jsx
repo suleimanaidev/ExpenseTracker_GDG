@@ -3,6 +3,8 @@ import StructuredData from '../../structured-data';
 import {
   BLOG_DESCRIPTION,
   BLOG_FAQ,
+  BLOG_IMAGE,
+  BLOG_IMAGE_ALT,
   BLOG_PATH,
   BLOG_STEPS,
   BLOG_TITLE,
@@ -84,6 +86,11 @@ export default function WalletKharchaBlogPage() {
                 nazar aayega ke wallet se kitna kharcha hua.
               </p>
             </div>
+
+            <figure className="fin-blog-thumbnail">
+              {/* eslint-disable-next-line @next/next/no-img-element -- SVG thumbnail with Urdu text; plain img keeps it crisp at every width. */}
+              <img src={BLOG_IMAGE} alt={BLOG_IMAGE_ALT} width="1200" height="630" loading="eager" />
+            </figure>
 
             <div className="fin-about-body">
               <div>

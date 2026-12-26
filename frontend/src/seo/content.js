@@ -264,6 +264,8 @@ export const BILL_STEPS = [
 export const GUIDE_PATH = '/how-to-track-expenses-in-pakistan';
 export const BLOG_PATH = '/blog/easypaisa-jazzcash-kharcha-track-kaise-karein';
 export const BLOG_TITLE = 'EasyPaisa aur JazzCash ka kharcha track kaise karein?';
+export const BLOG_IMAGE = '/images/blog-easypaisa-jazzcash-thumbnail.svg';
+export const BLOG_IMAGE_ALT = 'ایزی پیسہ اور جاز کیش کا خرچہ کیسے ٹریک کریں؟ Ledger PK thumbnail';
 export const BLOG_DESCRIPTION = 'EasyPaisa aur JazzCash kharcha sahi track karein: bill aur load expense likhein, top-up dobara na ginein, Ledger PK mein note ke saath hisab rakhein.';
 export const BLOG_FAQ = [
   { question: 'EasyPaisa ka kharcha track kaise karein?', answer: 'Har payment par amount, category aur date Ledger PK mein add karein aur note mein EasyPaisa likhein. Bijli bill, mobile load, shopping aur fees expense hain. Wallet top-up sirf paisa move hona hai, is liye use expense na likhein.' },

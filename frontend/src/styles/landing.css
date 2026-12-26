@@ -1622,3 +1622,27 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Blog thumbnail: full shell width, never wider than the phone. */
+.fin-landing .fin-blog-thumbnail {
+  max-width: 880px;
+  margin: 8px 0 36px;
+}
+.fin-landing .fin-blog-thumbnail img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  border: 1px solid var(--fin-line);
+  border-radius: 18px;
+}
+@media (max-width: 640px) {
+  .fin-landing .fin-blog-thumbnail {
+    margin-bottom: 28px;
+  }
+  .fin-landing .fin-blog-thumbnail img {
+    border-radius: 14px;
+  }
+}
