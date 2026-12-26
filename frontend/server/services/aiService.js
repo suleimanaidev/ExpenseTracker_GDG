@@ -226,9 +226,11 @@ export const generateAIChatResponse = async (question, history, systemInstructio
 const buildChatTools = () => toGeminiTools();
 
 const buildChatContents = (question, history, systemInstruction) => [
-  ...history.slice(-6).map((entry) => ({
+  // Last 4 turns, each capped: older turns rarely change the answer, and
+  // every extra token is time the user waits for the first word.
+  ...history.slice(-4).map((entry) => ({
     role: entry.role === 'user' ? 'user' : 'model',
-    parts: [{ text: entry.text }],
+    parts: [{ text: String(entry.text || '').slice(0, 500) }],
   })),
   {
     role: 'user',
@@ -256,7 +258,7 @@ const geminiChatProposal = async ({ question, history = [], systemInstruction })
       tools,
       generationConfig: {
         temperature: 0.2,
-        maxOutputTokens: 700,
+        maxOutputTokens: 400,
       },
     }),
     signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
@@ -297,7 +299,7 @@ const geminiChatStream = async (
       tools: buildChatTools(),
       generationConfig: {
         temperature: 0.2,
-        maxOutputTokens: 700,
+        maxOutputTokens: 400,
       },
     }),
     signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),

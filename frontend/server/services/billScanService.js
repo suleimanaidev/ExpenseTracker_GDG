@@ -27,7 +27,7 @@ const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models
 // Scans matched the chat model's latency problem: document extraction is a
 // transcription task, so hidden reasoning bought accuracy it did not need while
 // adding tens of seconds. Thinking off keeps scans in single-digit seconds.
-const REQUEST_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 35_000;
 
 const buildCategoryList = (categories) => {
   const names = (categories || [])
@@ -111,7 +111,7 @@ export const scanFailureStatus = (code) => {
   return 502;
 };
 
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 2;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

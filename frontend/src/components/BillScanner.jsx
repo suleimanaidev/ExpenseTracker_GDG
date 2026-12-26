@@ -3,6 +3,7 @@ import api from '../lib/api';
 import { confidenceLevel } from '../lib/confidence';
 import { COOLDOWN_CAP_SECONDS } from '../lib/rateLimit';
 import { useCountdown } from '../lib/useCountdown';
+import { compressImageForScan } from '../lib/compressImage';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -105,7 +106,9 @@ export default function BillScanner({ file, onFileChange, onScanned, onBusyChang
 
     try {
       const form = new FormData();
-      form.append('bill', file);
+      // Scan a compressed copy (phone photos are 3-4 MB); the original file
+      // remains the attachment the user saves with the bill.
+      form.append('bill', await compressImageForScan(file));
 
       const data = await api.post('/api/bills/scan', form);
       const bill = data?.bill;

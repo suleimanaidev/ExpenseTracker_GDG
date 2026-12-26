@@ -20,6 +20,7 @@ import { todayLocal } from './dates';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import api, { API_URL } from './api';
+import { compressImageForScan } from './compressImage';
 
 const DataContext = createContext(null);
 
@@ -897,7 +898,7 @@ export function DataProvider({ children }) {
           const form = new FormData();
           form.append('question', q || billNote || 'Extract the details from this bill.');
           form.append('history', JSON.stringify(history));
-          form.append('bill', file);
+          form.append('bill', await compressImageForScan(file));
           data = await api.post('/api/insight/chat', form);
         } else {
           const streamed = await streamChatTurn({ question: q, history });

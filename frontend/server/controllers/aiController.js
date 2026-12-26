@@ -16,11 +16,11 @@ import { buildSpendingAnswer } from '../utils/spendingAnswer.js';
 import { buildNoSpendInsight } from '../utils/monthlyInsight.js';
 
 // Context cappers: max 50 rows or last 90 days
-const MAX_CONTEXT_TRANSACTIONS = 50;
+const MAX_CONTEXT_TRANSACTIONS = 15;
 
 // How many invoices are quoted verbatim into the prompt. Aggregates below are
 // computed over every bill, so capping this only bounds token cost.
-const MAX_LISTED_BILLS = 15;
+const MAX_LISTED_BILLS = 10;
 
 // Invoices due within this many days are called out separately, because an unpaid
 // bill the user forgot about is the single most actionable thing this assistant
@@ -82,7 +82,10 @@ const buildFinancialContext = async (req, clientData) => {
   // share one round trip. This context is built on every AI turn, and a chat
   // reply should not spend seconds waiting on one query at a time.
   const [bills, storedExpenseCount, dbCategories] = await Promise.all([
-    Bill.find({ user: userId }).sort({ issueDate: -1 }).lean(),
+    Bill.find({ user: userId })
+      .sort({ issueDate: -1 })
+      .select('vendor invoiceNumber issueDate dueDate totalMinor currency category status expense')
+      .lean(),
     Expense.countDocuments({ user: userId }),
     Category.find({ user: userId }).select('name').lean(),
   ]);
@@ -105,7 +108,11 @@ const buildFinancialContext = async (req, clientData) => {
 
   // The recent list and the monthly rows are also independent.
   const [recentExpenses, monthExpenses] = await Promise.all([
-    Expense.find(expenseQuery).sort({ date: -1 }).limit(MAX_CONTEXT_TRANSACTIONS).lean(),
+    Expense.find(expenseQuery)
+      .sort({ date: -1 })
+      .limit(MAX_CONTEXT_TRANSACTIONS)
+      .select('amountMinor category note date')
+      .lean(),
     Expense.find({ user: userId, date: { $gte: monthStart, $lt: monthEnd } })
       .select('category amountMinor')
       .lean(),
@@ -268,7 +275,7 @@ const renderContext = (ctx) => {
       `- Of that spending, this much arrived as an invoice, by category: ${JSON.stringify(ctx.invoiceCategoryTotals)}`,
       // Explicit, so the model never presents the same money as both a
       // transaction and an invoice.
-      `- Recent Transactions (Count: ${ctx.transactions.length}, invoice-linked ones excluded â€” invoices are listed separately below): ${JSON.stringify(ctx.transactions.slice(0, 15))}`,
+      `- Recent Transactions (Count: ${ctx.transactions.length}, invoice-linked ones excluded â€” invoices are listed separately below): ${JSON.stringify(ctx.transactions.slice(0, MAX_CONTEXT_TRANSACTIONS))}`,
       `- Invoices (Count: ${ctx.billSummary.billCount}, newest first): ${JSON.stringify(ctx.billLines)}`
     );
 
@@ -283,7 +290,7 @@ const renderContext = (ctx) => {
     }
   } else {
     sections.push(
-      `- Recent Transactions (Count: ${ctx.transactions.length}): ${JSON.stringify(ctx.transactions.slice(0, 15))}`
+      `- Recent Transactions (Count: ${ctx.transactions.length}): ${JSON.stringify(ctx.transactions.slice(0, MAX_CONTEXT_TRANSACTIONS))}`
     );
   }
 
