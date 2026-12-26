@@ -1458,8 +1458,20 @@
 
 .fin-landing .fin-about-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: 880px;
   gap: 36px;
+}
+
+.fin-landing .fin-about-body > *,
+.fin-landing .fin-section-heading > * {
+  min-width: 0;
+}
+
+.fin-landing .fin-about-body h2,
+.fin-landing .fin-about-body p,
+.fin-landing .fin-about-body li {
+  overflow-wrap: break-word;
 }
 
 .fin-landing .fin-about-body h2 {
@@ -1559,6 +1571,46 @@
 @media (max-width: 640px) {
   .fin-landing .fin-about-top {
     width: calc(100% - 32px);
+  }
+
+  /* Blog/guide text and table must fit the phone, never push past the edge. */
+  .fin-landing .fin-about-body {
+    gap: 28px;
+  }
+
+  .fin-landing .fin-compare-wrap {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .fin-landing .fin-compare {
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 12.5px;
+  }
+
+  .fin-landing .fin-compare th,
+  .fin-landing .fin-compare td {
+    padding: 10px 8px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .fin-landing .fin-compare th:first-child,
+  .fin-landing .fin-compare td:first-child {
+    width: 36%;
+  }
+
+  .fin-landing .fin-compare th:nth-child(2),
+  .fin-landing .fin-compare td:nth-child(2) {
+    width: 22%;
+  }
+
+  .fin-landing .fin-about-links .fin-button {
+    max-width: 100%;
+    text-align: center;
+    white-space: normal;
   }
 }
 
