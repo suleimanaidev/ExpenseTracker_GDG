@@ -1,6 +1,9 @@
 import {
   AT_A_GLANCE,
   BILL_STEPS,
+  BLOG_FAQ,
+  BLOG_STEPS,
+  BLOG_TITLE,
   DEFINITION,
   EXPENSE_TRACKER_MEANING,
   FAQ,
@@ -95,6 +98,12 @@ ${stepList()}
 ${EXPENSE_TRACKER_MEANING}
 
 ${trackingList()}
+
+## ${BLOG_TITLE}
+
+${BLOG_STEPS.map((step, i) => `${i + 1}. **${step.name}.** ${step.text}`).join('\n')}
+
+${faqBlocks(BLOG_FAQ)}
 
 ## Frequently asked questions
 

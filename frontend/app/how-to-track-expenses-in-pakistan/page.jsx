@@ -225,7 +225,10 @@ export default function TrackExpensesGuidePage() {
                   See what Ledger does
                 </Link>
                 <Link className="fin-button" href="/about">
-                  About Ledger
+                  About Ledger PK
+                </Link>
+                <Link className="fin-button" href="/blog/easypaisa-jazzcash-kharcha-track-kaise-karein">
+                  EasyPaisa/JazzCash kharcha guide
                 </Link>
               </div>
             </div>

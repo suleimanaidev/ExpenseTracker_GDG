@@ -13,9 +13,9 @@
  */
 
 export const SITE = {
-  name: 'Ledger',
-  alternateName: 'Ledger Pakistan',
-  title: 'Ledger | Free Expense Tracker Pakistan & AI Bill Scanner',
+  name: 'Ledger PK',
+  alternateName: 'Ledger',
+  title: 'Ledger PK | Free Expense Tracker Pakistan & AI Bill Scanner',
   tagline: 'Track expenses in PKR, scan Pakistani bills and ask AI about your money.',
   description:
     'Free online expense tracker for Pakistan: track spending in PKR, set monthly budgets, scan bills with AI, and ask in English, Roman Urdu or Urdu. No bank sync.',
@@ -45,6 +45,14 @@ export const SITE = {
     'how to track expenses in Pakistan',
     'Roman Urdu finance assistant',
     'personal finance app',
+    'easypaisa kharcha track kaise karein',
+    'jazzcash expense track',
+    'hisab kitab app Pakistan',
+    'ghar ka hisab kitab',
+    'monthly budget Pakistan',
+    'salary budget Pakistan',
+    'daily kharcha hisab',
+    'bijli bill expense tracker',
   ],
   /** BCP 47 tag for the page language; the market is Pakistan. */
   locale: 'en-PK',
@@ -64,7 +72,7 @@ export const SITE = {
   applicationSubCategory: 'Personal expense tracker',
   /** Written last time the public copy changed. Used for JSON-LD freshness. */
   datePublished: '2026-01-15',
-  dateModified: '2026-12-12',
+  dateModified: '2026-12-26',
   dateModifiedLabel: 'December 2026',
 };
 
@@ -254,6 +262,19 @@ export const BILL_STEPS = [
 
 /** The informational guide that supports the product page without competing with it. */
 export const GUIDE_PATH = '/how-to-track-expenses-in-pakistan';
+export const BLOG_PATH = '/blog/easypaisa-jazzcash-kharcha-track-kaise-karein';
+export const BLOG_TITLE = 'EasyPaisa aur JazzCash ka kharcha track kaise karein?';
+export const BLOG_DESCRIPTION = 'EasyPaisa aur JazzCash kharcha sahi track karein: bill aur load expense likhein, top-up dobara na ginein, Ledger PK mein note ke saath hisab rakhein.';
+export const BLOG_FAQ = [
+  { question: 'EasyPaisa ka kharcha track kaise karein?', answer: 'Har payment par amount, category aur date Ledger PK mein add karein aur note mein EasyPaisa likhein. Bijli bill, mobile load, shopping aur fees expense hain. Wallet top-up sirf paisa move hona hai, is liye use expense na likhein.' },
+  { question: 'JazzCash top-up expense hota hai ya nahi?', answer: 'Nahi. Bank se JazzCash ya EasyPaisa mein paisa bhejna transfer hai. Asal kharcha tab likhein jab us paisay se bill, load ya shopping pay ho, warna ek hi paisa do dafa gin liya jayega.' },
+  { question: 'Kya Ledger PK EasyPaisa ya JazzCash se auto connect hota hai?', answer: 'Nahi. Ledger PK kisi bank, card ya wallet se connect nahi hota aur transactions auto import nahi karta. Aap expense khud add karte hain ya bill scan karke review ke baad save karte hain.' },
+];
+export const BLOG_STEPS = [
+  { name: 'Payment ke waqt expense add karein', text: 'Ledger PK mein Transactions khol kar amount in PKR, category aur date add karein. Note mein EasyPaisa ya JazzCash likh dein taake baad mein wallet ka hisab alag nazar aaye.' },
+  { name: 'Sirf asal kharcha ginein', text: 'Bill, mobile load, QR shopping aur service fee expense hain. Bank se wallet top-up aur wallet se cash nikalna transfer hai; cash se jo cheez khareedein, sirf wahi expense likhein.' },
+  { name: 'Haftay mein ek dafa history mila lein', text: 'EasyPaisa ya JazzCash ki transaction history khol kar Ledger PK ke entries se mila lein. Jo payment reh gayi ho use usi category mein add kar dein.' },
+];
 
 /** Public, indexable pages. Everything behind sign-in is deliberately absent. */
 export const PUBLIC_PAGES = [
@@ -277,6 +298,13 @@ export const PUBLIC_PAGES = [
     title: 'How to Track Expenses in Pakistan',
     description:
       'A practical guide to tracking daily expenses in Pakistan: one place to record spending, PKR categories, monthly budgets and AI bill scanning.',
+    changefreq: 'monthly',
+    priority: '0.8',
+  },
+  {
+    path: BLOG_PATH,
+    title: BLOG_TITLE,
+    description: BLOG_DESCRIPTION,
     changefreq: 'monthly',
     priority: '0.8',
   },
@@ -605,6 +633,52 @@ export const guideBreadcrumbJsonLd = (siteUrl) => {
         name: 'How to Track Expenses in Pakistan',
         item: absoluteUrl(siteUrl, GUIDE_PATH),
       },
+    ],
+  };
+};
+
+export const blogPageJsonLd = (siteUrl) => {
+  const url = siteUrl ? absoluteUrl(siteUrl, BLOG_PATH) : undefined;
+  const site = siteUrl ? absoluteUrl(siteUrl, '/') : undefined;
+  const image = siteUrl ? absoluteUrl(siteUrl, SITE.image) : undefined;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    ...(url ? { '@id': `${url}#article`, url, mainEntityOfPage: url } : {}),
+    headline: BLOG_TITLE,
+    description: BLOG_DESCRIPTION,
+    inLanguage: SITE.locale,
+    keywords: 'easypaisa kharcha track, jazzcash expense track, hisab kitab app Pakistan, monthly budget Pakistan',
+    datePublished: '2026-12-26',
+    dateModified: SITE.dateModified,
+    ...(image ? { image } : {}),
+    author: site ? { '@type': 'Organization', '@id': `${site}#organization` } : undefined,
+    publisher: site ? { '@type': 'Organization', '@id': `${site}#organization` } : undefined,
+    about: site ? { '@id': `${site}#application` } : undefined,
+    isPartOf: site ? { '@id': `${site}#website` } : undefined,
+    speakable: { '@type': 'SpeakableSpecification', cssSelector: ['#blog-title', '#blog-answer', '#blog-faq summary h3'] },
+  };
+};
+export const blogFaqJsonLd = (siteUrl = '') => faqPage(BLOG_FAQ, siteUrl, BLOG_PATH);
+export const blogHowToJsonLd = (siteUrl = '') => ({
+  '@context': 'https://schema.org',
+  '@type': 'HowTo',
+  ...(siteUrl ? { '@id': `${absoluteUrl(siteUrl, BLOG_PATH)}#howto` } : {}),
+  name: BLOG_TITLE,
+  description: BLOG_DESCRIPTION,
+  inLanguage: SITE.locale,
+  totalTime: 'PT5M',
+  tool: [{ '@type': 'HowToTool', name: 'A web browser' }],
+  step: BLOG_STEPS.map((step, index) => ({ '@type': 'HowToStep', position: index + 1, name: step.name, text: step.text })),
+});
+export const blogBreadcrumbJsonLd = (siteUrl) => {
+  if (!siteUrl) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl(siteUrl, '/') },
+      { '@type': 'ListItem', position: 2, name: BLOG_TITLE, item: absoluteUrl(siteUrl, BLOG_PATH) },
     ],
   };
 };

@@ -1,5 +1,9 @@
 import {
   aboutBreadcrumbJsonLd,
+  blogBreadcrumbJsonLd,
+  blogFaqJsonLd,
+  blogHowToJsonLd,
+  blogPageJsonLd,
   aboutPageJsonLd,
   faqJsonLd,
   guideBreadcrumbJsonLd,
@@ -26,7 +30,15 @@ export default function StructuredData({ page = 'home' }) {
           aboutBreadcrumbJsonLd(siteUrl),
           howToJsonLd(),
         ]
-      : page === 'guide'
+      : page === 'blog'
+        ? [
+            ...siteJsonLd(siteUrl),
+            blogPageJsonLd(siteUrl),
+            blogBreadcrumbJsonLd(siteUrl),
+            blogFaqJsonLd(siteUrl),
+            blogHowToJsonLd(siteUrl),
+          ]
+        : page === 'guide'
         ? [
             ...siteJsonLd(siteUrl),
             guidePageJsonLd(siteUrl),

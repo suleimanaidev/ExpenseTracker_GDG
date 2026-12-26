@@ -44,6 +44,7 @@ describe('SEO content', () => {
     const paths = PUBLIC_PAGES.map((page) => page.path);
     expect(paths).toContain('/');
     expect(paths).toContain('/about');
+    expect(paths).toContain('/blog/easypaisa-jazzcash-kharcha-track-kaise-karein');
     expect(paths).toContain(GUIDE_PATH);
     PUBLIC_PAGES.forEach((page) => {
       expect(page.title.length).toBeGreaterThan(0);
@@ -136,7 +137,7 @@ describe('SEO content', () => {
 
     const [organization, website, application] = siteJsonLd('https://ledger.app');
     expect(organization.areaServed).toEqual({ '@type': 'Country', name: 'Pakistan' });
-    expect(organization.alternateName).toBe('Ledger Pakistan');
+    expect(organization.alternateName).toBe('Ledger');
     expect(website.inLanguage).toBe('en-PK');
     expect(application.areaServed).toEqual({ '@type': 'Country', name: 'Pakistan' });
     expect(application.availableLanguage).toEqual(['English', 'Urdu', 'Roman Urdu']);

@@ -473,7 +473,8 @@ export default function LandingPage() {
             <a href="#security">Security</a>
             <a href="#faq">FAQ</a>
             <Link href="/how-to-track-expenses-in-pakistan">Expense tracking guide</Link>
-            <Link href="/about">About Ledger</Link>
+            <Link href="/about">About Ledger PK</Link>
+            <Link href="/blog/easypaisa-jazzcash-kharcha-track-kaise-karein">EasyPaisa/JazzCash kharcha guide</Link>
           </nav>
 
           <nav className="fin-foot-col" aria-label="Account">
