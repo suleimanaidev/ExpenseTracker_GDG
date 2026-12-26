@@ -1,4 +1,5 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '../lib/DataContext';
 import { formatCurrency } from '../lib/categories';
@@ -7,8 +8,10 @@ import Modal, { ExpenseForm } from '../components/Modal';
 import { useToast } from '../lib/ToastContext';
 import { formatDay } from '../lib/dates';
 import PageSkeleton from '../components/PageSkeleton';
-import BillsPanel from '../components/BillsPanel';
-import BillForm from '../components/BillForm';
+// Bills UI (panel + form + scanner) is only needed on the Bills tab or in
+// the Add Bill modal, so it is split out of the Transactions bundle.
+const BillsPanel = dynamic(() => import('../components/BillsPanel'));
+const BillForm = dynamic(() => import('../components/BillForm'));
 import '../styles/transactions-bills.css';
 
 const VIEWS = ['transactions', 'bills'];
@@ -63,6 +66,10 @@ export default function TransactionsPage() {
   const tabRefs = useRef({});
 
   const view = searchParams.get('view') === 'bills' ? 'bills' : 'transactions';
+  const [billsVisited, setBillsVisited] = useState(view === 'bills');
+  useEffect(() => {
+    if (view === 'bills') setBillsVisited(true);
+  }, [view]);
 
   function selectView(next) {
     const query = next === 'bills' ? '?view=bills' : '';
@@ -294,7 +301,9 @@ export default function TransactionsPage() {
       </div>
 
       <div role="tabpanel" id="panel-bills" aria-labelledby="tab-bills" hidden={view !== 'bills'}>
-        <BillsPanel refreshKey={billsKey} onAddBill={() => setShowAddBill(true)} />
+        {billsVisited && (
+          <BillsPanel refreshKey={billsKey} onAddBill={() => setShowAddBill(true)} />
+        )}
       </div>
 
       {/* Add Bill Modal */}

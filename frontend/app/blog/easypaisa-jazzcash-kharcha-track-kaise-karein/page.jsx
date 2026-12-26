@@ -89,7 +89,7 @@ export default function WalletKharchaBlogPage() {
 
             <figure className="fin-blog-thumbnail">
               {/* eslint-disable-next-line @next/next/no-img-element -- SVG thumbnail with Urdu text; plain img keeps it crisp at every width. */}
-              <img src={BLOG_IMAGE} alt={BLOG_IMAGE_ALT} width="1200" height="630" loading="eager" />
+              <img src={BLOG_IMAGE} alt={BLOG_IMAGE_ALT} width="1200" height="630" loading="eager" decoding="async" fetchPriority="high" />
             </figure>
 
             <div className="fin-about-body">

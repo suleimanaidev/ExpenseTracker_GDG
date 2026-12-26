@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../lib/AuthContext';
@@ -16,6 +17,44 @@ const Arrow = () => (
     <path d="M5 12h14M13 6l6 6-6 6" />
   </svg>
 );
+
+// The guidance video sits far below the fold. Its poster (about 93 KB) and
+// the video file itself are only attached once the player is near the
+// viewport, so first paint does not pay for either.
+function LazyGuideVideo() {
+  const wrapRef = useRef(null);
+  const [nearViewport, setNearViewport] = useState(false);
+
+  useEffect(() => {
+    const node = wrapRef.current;
+    if (!node || nearViewport) return undefined;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNearViewport(true);
+      },
+      { rootMargin: '400px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [nearViewport]);
+
+  return (
+    <div className="fin-guide-player" ref={wrapRef}>
+      <video
+        controls
+        preload="none"
+        poster={nearViewport ? '/videos/ledger-guidance-poster.jpg' : undefined}
+        aria-label="Ledger guidance video in Urdu: how to use Ledger step by step"
+      >
+        {nearViewport && <source src="/videos/ledger-guidance.mp4" type="video/mp4" />}
+      </video>
+    </div>
+  );
+}
 
 export default function LandingPage() {
   const router = useRouter();
@@ -367,16 +406,7 @@ export default function LandingPage() {
                 monthly budget, and ask Ledger AI about your money.
               </p>
             </div>
-            <div className="fin-guide-player">
-              <video
-                controls
-                preload="none"
-                poster="/videos/ledger-guidance-poster.jpg"
-                aria-label="Ledger guidance video in Urdu: how to use Ledger step by step"
-              >
-                <source src="/videos/ledger-guidance.mp4" type="video/mp4" />
-              </video>
-            </div>
+            <LazyGuideVideo />
           </div>
         </section>
 
